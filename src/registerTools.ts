@@ -2,7 +2,7 @@ import type {
   LocalSubAgentTool,
   NativeToolSpec,
   PluginContext,
-} from '@omadia/plugin-api';
+} from '@idaria/plugin-api';
 
 /**
  * Tool-runtime contract (spec 2042 §5.10, ADR-0014): a capability plugin
@@ -11,7 +11,7 @@ import type {
  * to; the calling agent decides when to use them. This plugin has no persona,
  * no system prompt and no model loop of its own.
  *
- * The tools are built by `@omadia/integration-odoo` and published as the
+ * The tools are built by `@idaria/integration-odoo` and published as the
  * `odoo.agentToolkit.hr` service (a scope-locked `LocalSubAgentTool[]`).
  * Inside the old sub-agent the tool names `query_graph` and `odoo_execute`
  * were private; as native tools they are instance-wide, and the accounting

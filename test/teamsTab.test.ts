@@ -1,5 +1,5 @@
 /**
- * Teams-tab surface (byte5ai/omadia#1620): data-free shell, fail-closed
+ * Teams-tab surface (byte5ai/idaria#1620): data-free shell, fail-closed
  * teams-sso data mount, manifest declaration — and the privacy rule that the
  * Teams absences view never carries the leave type (sick leave = health data).
  */

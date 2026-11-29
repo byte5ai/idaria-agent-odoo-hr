@@ -1,5 +1,5 @@
 /**
- * Instance-unique tool names. The toolkit of `@omadia/integration-odoo` calls
+ * Instance-unique tool names. The toolkit of `@idaria/integration-odoo` calls
  * its tools `query_graph` and `odoo_execute` in every scope; the accounting
  * plugin registers the same two, so each scope gets its own prefix.
  */

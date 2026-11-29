@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { html, htmlDoc, renderRoute, safe } from '@omadia/plugin-ui-helpers';
-import type { HtmlFragment } from '@omadia/plugin-ui-helpers';
+import { html, htmlDoc, renderRoute, safe } from '@idaria/plugin-ui-helpers';
+import type { HtmlFragment } from '@idaria/plugin-ui-helpers';
 
 import {
   absenceTypeBadgeClasses,
@@ -31,7 +31,7 @@ export interface HrUiRouterOptions {
  * Plugin-served HR dashboards for the BROWSER (operator session). Mounted
  * under `/p/agent-odoo-hr` with `auth: 'session'`. Teams tabs use the
  * shell under `/p/agent-odoo-hr/teams` and the `auth: 'teams-sso'` data
- * router from `createHrTeamsDataRouter` instead (omadia#1620).
+ * router from `createHrTeamsDataRouter` instead (idaria#1620).
  *
  * Each route SSR-fetches its data from Odoo HR on every request. With
  * `refreshSeconds: 60` the Tab self-fills — a vacation entered in

@@ -1,5 +1,5 @@
 /**
- * Teams-tab surface for the HR pages (byte5ai/omadia#1620). Mirrors the core
+ * Teams-tab surface for the HR pages (byte5ai/idaria#1620). Mirrors the core
  * codegen's `routes/teamsTabRouter.ts` (middleware/src/plugins/builder/
  * codegenUiRoute.ts → renderTeamsTabFile):
  *
@@ -9,13 +9,13 @@
  * The kernel serves both only while the operator grants the manifest's
  * permissions.public_paths entry `/p/agent-odoo-hr/teams`. The data mount
  * opens for a verified Microsoft Teams SSO token of a tenant member and for
- * nothing else — an omadia session cookie does not open it. The shell never
+ * nothing else — an idaria session cookie does not open it. The shell never
  * touches data.
  */
 
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { renderRoute, htmlDoc, html, safe } from '@omadia/plugin-ui-helpers';
+import { renderRoute, htmlDoc, html, safe } from '@idaria/plugin-ui-helpers';
 
 const TEAMS_JS_URL =
   'https://res.cdn.office.net/teams-js/2.34.0/js/MicrosoftTeams.min.js';
@@ -50,7 +50,7 @@ export interface TeamsTabRouterOptions {
 function shellScript(dataUrl: string): string {
   return `
     (function () {
-      var status = document.getElementById('omadia-status');
+      var status = document.getElementById('idaria-status');
       var show = function (message) { if (status) status.textContent = message; };
       var sdk = new Promise(function (resolve, reject) {
         var s = document.createElement('script');
@@ -124,7 +124,7 @@ export function createTeamsTabRouters(opts: TeamsTabRouterOptions): {
           title: page.title,
           body: html`
             <main class="max-w-3xl mx-auto p-6">
-              <p id="omadia-status" class="text-sm text-slate-500">Loading…</p>
+              <p id="idaria-status" class="text-sm text-slate-500">Loading…</p>
               <script>${safe(shellScript(dataUrl))}</script>
             </main>
           `,
