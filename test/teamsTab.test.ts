@@ -178,6 +178,6 @@ describe('manifest', () => {
   });
 
   it('requires a core with capability plugins and auth: teams-sso (>= 1.78.0)', () => {
-    assert.match(manifest, /^ {2}core: ">=1\.76\.0 <2\.0"$/m);
+    assert.match(manifest, /^ {2}core: ">=1\.78\.0 <2\.0"$/m);
   });
 });
