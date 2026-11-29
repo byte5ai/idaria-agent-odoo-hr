@@ -1,6 +1,6 @@
 {
-  "name": "@omadia/agent-odoo-hr",
-  "version": "0.4.0",
+  "name": "@idaria/agent-odoo-hr",
+  "version": "0.5.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -24,10 +24,10 @@
     "test": "tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js"
   },
   "peerDependencies": {
-    "@omadia/plugin-api": "*",
-    "@omadia/plugin-ui-helpers": "*",
-    "@omadia/orchestrator": "*",
-    "@omadia/verifier": "*",
+    "@idaria/plugin-api": "*",
+    "@idaria/plugin-ui-helpers": "*",
+    "@idaria/orchestrator": "*",
+    "@idaria/verifier": "*",
     "express": "^5.1.0"
   },
   "devDependencies": {
@@ -35,16 +35,16 @@
     "@types/node": "^25.6.0",
     "@types/express": "^5.0.6",
     "express": "^5.1.0",
-    "@omadia/verifier": "file:../odoo-bot/middleware/packages/harness-verifier",
-    "@omadia/plugin-ui-helpers": "file:../odoo-bot/middleware/packages/harness-ui-helpers"
+    "@idaria/verifier": "file:../odoo-bot/middleware/packages/harness-verifier",
+    "@idaria/plugin-ui-helpers": "file:../odoo-bot/middleware/packages/harness-ui-helpers"
   },
   "engines": {
     "node": ">=20"
   },
-  "description": "Read-only Odoo HR tools for omadia \u2014 employees, departments, leave, contracts (excluding salaries).",
-  "homepage": "https://github.com/byte5ai/omadia-agent-odoo-hr",
+  "description": "Read-only Odoo HR tools for idaria \u2014 employees, departments, leave, contracts (excluding salaries).",
+  "homepage": "https://github.com/byte5ai/idaria-agent-odoo-hr",
   "repository": {
     "type": "git",
-    "url": "https://github.com/byte5ai/omadia-agent-odoo-hr.git"
+    "url": "https://github.com/byte5ai/idaria-agent-odoo-hr.git"
   }
 }

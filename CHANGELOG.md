@@ -1,10 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+<!-- rebrand-keep:start -->
+### Product rename omadia -> idaria
+
+- The plugin id is now `@idaria/agent-odoo-hr` (was `@omadia/agent-odoo-hr`). Hard cut, no alias for the old id.
+- `depends_on` names `@idaria/integration-odoo` (was `@omadia/integration-odoo`, needs >= 0.8.0); `playbook.combines_with`, the agent-template capabilities and the peer/dev dependencies (`@idaria/plugin-api`, `plugin-ui-helpers`, `orchestrator`, `verifier`) follow.
+- The Teams tab DOM id `omadia-status` is now `idaria-status`.
+<!-- rebrand-keep:end -->
+- Unchanged: tools (`odoo_hr_query_graph`, `odoo_hr_execute`), permissions, Teams tab paths, behaviour.
+
 ## 0.4.0
 
 - Capability plugin instead of a sub-agent (spec 2042 §5.10, ADR-0014,
-  byte5ai/omadia#2053): `identity.kind` is now `tool` (no own credentials; it
-  rides on `@omadia/integration-odoo`). The plugin id is unchanged.
+  byte5ai/idaria#2053): `identity.kind` is now `tool` (no own credentials; it
+  rides on `@idaria/integration-odoo`). The plugin id is unchanged.
 - `activate` registers every tool of the `odoo.agentToolkit.hr` service with
   `ctx.tools.register` and returns `{ close }`; it no longer returns a
   `toolkit` for a sub-agent.
@@ -29,13 +40,13 @@
 - Tests: `test/capabilityPlugin.test.ts`.
 - No model access and no network of its own: the plugin makes no `fetch` and
   uses no SDK; all Odoo traffic runs in the integration (`odoo.client`).
-- Publish only after the S3a kernel (byte5ai/omadia#2140) runs on Fly.
+- Publish only after the S3a kernel (byte5ai/idaria#2140) runs on Fly.
 
 ## 0.3.0
 
-- **Teams tabs via kernel Teams SSO** (byte5ai/omadia#1620). Since omadia
+- **Teams tabs via kernel Teams SSO** (byte5ai/idaria#1620). Since idaria
   #1596/#1608 a default `auth:'session'` route answers 401 inside Teams (no
-  omadia cookie). The pages now have two surfaces:
+  idaria cookie). The pages now have two surfaces:
   - `/p/agent-odoo-hr/{birthdays,absences}` — browser, `auth: 'session'`
     (spelled out), full view, unchanged;
   - `/p/agent-odoo-hr/teams/{birthdays,absences}` — data-free shell
@@ -59,8 +70,8 @@
 ## 0.2.8
 
 - Declare `odoo.agentToolkit.hr@^1` and `odoo.client@^1` under `requires:`
-  (omadia#839). Both are resolved via `ctx.services.get` in activate() with an
-  unconditional throw when absent, and `@omadia/integration-odoo` (>=0.2.1) now
+  (idaria#839). Both are resolved via `ctx.services.get` in activate() with an
+  unconditional throw when absent, and `@idaria/integration-odoo` (>=0.2.1) now
   declares both under `provides:`, so the edges resolve and order the provider
-  first. Retires the `@omadia/agent-odoo-hr` row in
+  first. Retires the `@idaria/agent-odoo-hr` row in
   `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.

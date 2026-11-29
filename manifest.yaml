@@ -2,7 +2,7 @@ schema_version: "1"
 
 # ===========================================================================
 # Odoo HR — capability plugin of kind `tool` (spec 2042 §5.10, ADR-0014). It
-# owns no credentials: it rides on @omadia/integration-odoo and registers that
+# owns no credentials: it rides on @idaria/integration-odoo and registers that
 # integration's scope-locked `hr` toolkit via ctx.tools.register, plus the HR
 # dashboards. No persona and no model loop of its own; the former persona
 # ships as the agent templates below. The id keeps its historical `agent-`
@@ -10,17 +10,17 @@ schema_version: "1"
 # ===========================================================================
 
 identity:
-  id: "@omadia/agent-odoo-hr"
+  id: "@idaria/agent-odoo-hr"
   kind: "tool"
   domain: "odoo.hr"
   name: "Odoo HR Tools"
-  version: "0.4.0"
+  version: "0.5.0"
   description:
     en: "Read-only Odoo HR tools: employees, departments, leave, contracts (no salaries), plus birthday and absence dashboards for the browser and Microsoft Teams tabs."
     de: "Lesende Odoo-HR-Tools: Mitarbeiter, Abteilungen, Urlaub, Verträge (ohne Gehälter), dazu Geburtstags- und Abwesenheits-Dashboards für Browser und Microsoft-Teams-Tabs."
   authors:
     - name: "byte5 GmbH"
-      email: "info@omadia.ai"
+      email: "info@idaria.ai"
   license: "MIT"
   categories:
     - "hr"
@@ -29,21 +29,21 @@ identity:
 compat:
   # 1.78.0: kind `tool`, `agent_templates` and `capabilities[].side_effects`
   # do not load on older cores (spec 2042 §5.10). It also covers `auth:
-  # 'teams-sso'` (plugin-api 1.51.0, omadia#1620), which the Teams tabs need.
+  # 'teams-sso'` (plugin-api 1.51.0, idaria#1620), which the Teams tabs need.
   core: ">=1.78.0 <2.0"
   node: ">=20"
 
 depends_on:
-  - "@omadia/integration-odoo"
+  - "@idaria/integration-odoo"
 
 requires:
   - "knowledgeGraph@1"
-  # omadia#839 — both are resolved via `ctx.services.get` in activate() with an
+  # idaria#839 — both are resolved via `ctx.services.get` in activate() with an
   # unconditional throw when absent, so the agent genuinely cannot activate
-  # without them. `@omadia/integration-odoo` (>=0.2.1) declares both under
+  # without them. `@idaria/integration-odoo` (>=0.8.0, the first release under this id) declares both under
   # `provides:` and publishes them via `ctx.services.provide`, so these
   # `requires:` edges resolve and order the integration first (it is also named
-  # in `depends_on` above). Retires the `@omadia/agent-odoo-hr` row in
+  # in `depends_on` above). Retires the `@idaria/agent-odoo-hr` row in
   # `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.
   - "odoo.agentToolkit.hr@^1"
   - "odoo.client@^1"
@@ -91,7 +91,7 @@ playbook:
     bank/id data are stripped server-side. Also serves birthday and absence
     dashboards for browser and Teams tabs.
   combines_with:
-    - agent: "@omadia/agent-odoo-accounting"
+    - agent: "@idaria/agent-odoo-accounting"
       why: "For personnel-cost questions: accounting has the numbers, HR the assignment to employee and department."
   not_for:
     - "Accounting topics (invoices, payments)"
@@ -110,7 +110,7 @@ permissions:
     outbound: []
   filesystem:
     scratch: false
-  # Teams tabs (omadia#1620). Teams sends no omadia session cookie, so the tab
+  # Teams tabs (idaria#1620). Teams sends no idaria session cookie, so the tab
   # surface lives below this prefix: `<prefix>/<page>` is a data-free shell
   # (auth 'public'), `<prefix>/_data/<page>` serves the page only for a
   # kernel-verified Teams SSO token of a tenant member (auth 'teams-sso').
@@ -177,8 +177,8 @@ agent_templates:
         fall back to a write. For topics outside HR (accounting, sales,
         stock) say so and point to the right place.
     capabilities:
-      - "@omadia/integration-odoo"
-      - "@omadia/agent-odoo-hr"
+      - "@idaria/integration-odoo"
+      - "@idaria/agent-odoo-hr"
 
   - id: "hr-assistant-de"
     name: "HR-Assistent"
@@ -229,5 +229,5 @@ agent_templates:
         außerhalb von HR (Buchhaltung, Vertrieb, Lager) sag das und verweise
         an die richtige Stelle.
     capabilities:
-      - "@omadia/integration-odoo"
-      - "@omadia/agent-odoo-hr"
+      - "@idaria/integration-odoo"
+      - "@idaria/agent-odoo-hr"

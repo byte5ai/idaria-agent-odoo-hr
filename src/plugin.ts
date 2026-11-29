@@ -3,7 +3,7 @@
  * plugin-served HR dashboards.
  *
  * The toolkit (`query_graph` + `odoo_execute`, scope `hr`) is assembled once
- * in @omadia/integration-odoo and published as the `odoo.agentToolkit.hr`
+ * in @idaria/integration-odoo and published as the `odoo.agentToolkit.hr`
  * service. This plugin registers each of its tools via `ctx.tools.register`
  * (`registerTools.ts`) under an instance-unique name and returns `{ close }`.
  * It has no persona, no system prompt and no sub-agent: the former persona
@@ -13,10 +13,10 @@
  * On top of the tools, the plugin mounts its own Teams dashboards (birthdays /
  * absences) — HR-specific UI, not shared agent plumbing.
  *
- * Requires @omadia/integration-odoo >= 0.2.0 (publishes odoo.agentToolkit.*).
+ * Requires @idaria/integration-odoo >= 0.8.0 (publishes odoo.agentToolkit.*).
  */
 
-import type { LocalSubAgentTool, PluginContext } from '@omadia/plugin-api';
+import type { LocalSubAgentTool, PluginContext } from '@idaria/plugin-api';
 
 import { registerToolkitTools } from './registerTools.js';
 import { HR_TOOL_DOCS, HR_TOOL_RENAME } from './toolDocs.js';
@@ -70,15 +70,15 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   const toolkit = ctx.services.get<OdooAgentToolkit>(AGENT_TOOLKIT_SERVICE);
   if (!toolkit) {
     throw new Error(
-      `agent-odoo-hr: required service '${AGENT_TOOLKIT_SERVICE}' not published — @omadia/integration-odoo (>= 0.2.0) must be active before this agent (declared in depends_on).`,
+      `agent-odoo-hr: required service '${AGENT_TOOLKIT_SERVICE}' not published — @idaria/integration-odoo (>= 0.8.0) must be active before this agent (declared in depends_on).`,
     );
   }
 
   // Plugin-served HR dashboards (birthdays / absences), read live from Odoo HR
-  // via the shared `odoo.client` service (published by @omadia/integration-
+  // via the shared `odoo.client` service (published by @idaria/integration-
   // odoo). Route handlers catch fetch failures and render an inline banner.
   //
-  // Two surfaces (omadia#1620):
+  // Two surfaces (idaria#1620):
   //   /p/agent-odoo-hr/<page>              browser, operator session, full view
   //   /p/agent-odoo-hr/teams/<page>        data-free Teams shell, public
   //   /p/agent-odoo-hr/teams/_data/<page>  Teams SSO (any tenant member);
@@ -86,7 +86,7 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   const odooClient = ctx.services.get<OdooExecutor>(ODOO_CLIENT_SERVICE);
   if (!odooClient) {
     throw new Error(
-      `agent-odoo-hr: required service '${ODOO_CLIENT_SERVICE}' not published — @omadia/integration-odoo must publish OdooClient before this agent.`,
+      `agent-odoo-hr: required service '${ODOO_CLIENT_SERVICE}' not published — @idaria/integration-odoo must publish OdooClient before this agent.`,
     );
   }
   const routerOpts = { odooClient, log: (...args: unknown[]) => ctx.log(...args) };

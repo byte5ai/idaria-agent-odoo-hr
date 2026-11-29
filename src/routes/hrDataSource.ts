@@ -1,6 +1,6 @@
 /**
  * HR data source — Odoo HR-module reads via the shared `odoo.client`
- * service (published by @omadia/integration-odoo). Returns the same
+ * service (published by @idaria/integration-odoo). Returns the same
  * shape the templates render so the route handlers don't care whether
  * the data is real or mocked.
  *
@@ -32,7 +32,7 @@ export interface Absence {
 /**
  * Minimal Odoo executor contract. Matches the `execute(req)` signature
  * the integration-odoo plugin's `OdooClient` exposes. Declaring it
- * locally avoids a hard TypeScript dependency on @omadia/integration-
+ * locally avoids a hard TypeScript dependency on @idaria/integration-
  * odoo — the runtime dependency is already declared in manifest.yaml's
  * depends_on chain.
  */
