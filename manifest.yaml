@@ -14,7 +14,7 @@ identity:
   kind: "tool"
   domain: "odoo.hr"
   name: "Odoo HR Tools"
-  version: "0.5.0"
+  version: "0.5.1"
   description:
     en: "Read-only Odoo HR tools: employees, departments, leave, contracts (no salaries), plus birthday and absence dashboards for the browser and Microsoft Teams tabs."
     de: "Lesende Odoo-HR-Tools: Mitarbeiter, Abteilungen, Urlaub, Verträge (ohne Gehälter), dazu Geburtstags- und Abwesenheits-Dashboards für Browser und Microsoft-Teams-Tabs."
@@ -37,7 +37,6 @@ depends_on:
   - "@idaria/integration-odoo"
 
 requires:
-  - "knowledgeGraph@1"
   # idaria#839 — both are resolved via `ctx.services.get` in activate() with an
   # unconditional throw when absent, so the agent genuinely cannot activate
   # without them. `@idaria/integration-odoo` (>=0.8.0, the first release under this id) declares both under
