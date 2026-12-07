@@ -2,7 +2,12 @@
 /**
  * build-zip.mjs — stage the built plugin into an uploadable ZIP.
  *
- *     npm run build && npm run package     # → out/<id>-<version>.zip
+ *     npm ci && npm run package     # → out/<id>-<version>.zip
+ *
+ * Needs a built idaria core next to this checkout (see the `paths` in
+ * tsconfig.json). The script type-checks and builds by itself and produces no
+ * ZIP when that fails: `tsc` emits JavaScript despite type errors, so packing
+ * whatever sits in `dist/` would ship a build nobody has seen succeed.
  *
  * ## Why this exists
  *
@@ -34,8 +39,17 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const pkgRoot = process.cwd();
 
@@ -52,6 +66,12 @@ const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'));
 if (!pkg.name || !pkg.version) {
   throw new Error('package.json: "name" and "version" are required');
 }
+
+const safeName = pkg.name.replace(/^@/, '').replace(/\//g, '-');
+const outDir = join(pkgRoot, 'out');
+const zipPath = join(outDir, `${safeName}-${pkg.version}.zip`);
+// Removed up front so a failed run cannot leave an older ZIP of this version behind.
+rmSync(zipPath, { force: true });
 
 // --- version drift guard ---------------------------------------------------
 // The version lives in two files and the hub reads the MANIFEST, not
@@ -71,9 +91,14 @@ if (manifestVersion !== pkg.version) {
   );
 }
 
+// --- build -----------------------------------------------------------------
+assertCoreTypesPresent();
+// `tsc` never deletes output, so files from removed sources or from an earlier
+// failed run would otherwise end up in the ZIP.
+rmSync(join(pkgRoot, 'dist'), { recursive: true, force: true });
+runTsc();
+
 // --- stage -----------------------------------------------------------------
-const safeName = pkg.name.replace(/^@/, '').replace(/\//g, '-');
-const outDir = join(pkgRoot, 'out');
 const stageDir = join(outDir, `${safeName}-${pkg.version}-stage`);
 rmSync(stageDir, { recursive: true, force: true });
 mkdirSync(stageDir, { recursive: true });
@@ -103,7 +128,7 @@ console.log('  + package.json (devDependencies stripped)');
 for (const rel of REQUIRED_DIRS) {
   const src = join(pkgRoot, rel);
   if (!existsSync(src)) {
-    throw new Error(`missing required dir: ${rel}/ — run \`npm run build\` first`);
+    throw new Error(`missing required dir: ${rel}/ — \`tsc\` did not emit it`);
   }
   cpSync(src, join(stageDir, rel), { recursive: true });
   console.log(`  + ${rel}/`);
@@ -123,11 +148,49 @@ for (const rel of REQUIRED_IN_DIST) {
 }
 
 // --- zip -------------------------------------------------------------------
-const zipPath = join(outDir, `${safeName}-${pkg.version}.zip`);
-rmSync(zipPath, { force: true });
 createFlatZip({ zipPath, stageDir });
 
 console.log(`✓ built ${zipPath} (${statSync(zipPath).size} bytes)`);
+
+/**
+ * Fail with an actionable message when a core package that `src/` imports has no
+ * built type declarations. Without this, `tsc` reports a wall of TS2307/TS7006
+ * that reads like a bug in this plugin. Only imported packages are required;
+ * `paths` also maps some that no source file references.
+ */
+function assertCoreTypesPresent() {
+  const tsconfig = JSON.parse(readFileSync(join(pkgRoot, 'tsconfig.json'), 'utf8'));
+  const sources = readdirSync(join(pkgRoot, 'src'), { recursive: true })
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => readFileSync(join(pkgRoot, 'src', file), 'utf8'));
+
+  const missing = Object.entries(tsconfig.compilerOptions?.paths ?? {})
+    .filter(([name]) => sources.some((text) => text.includes(`'${name}'`) || text.includes(`"${name}"`)))
+    .flatMap(([name, targets]) => {
+      const expected = targets.map((target) => resolve(pkgRoot, target));
+      return expected.some((file) => existsSync(file)) ? [] : [`  ${name}: ${expected.join(', ')}`];
+    });
+
+  if (missing.length > 0) {
+    fail(
+      `core type declarations not found:\n${missing.join('\n')}\n` +
+        'Check out the idaria core (byte5ai/idaria) at that location next to this repository and build it.',
+    );
+  }
+}
+
+function runTsc() {
+  const tsc = join(pkgRoot, 'node_modules', 'typescript', 'bin', 'tsc');
+  if (!existsSync(tsc)) fail('TypeScript is not installed — run `npm ci` first.');
+  const res = spawnSync(process.execPath, [tsc], { cwd: pkgRoot, stdio: 'inherit' });
+  if (res.status !== 0) fail('`tsc` failed — fix the errors above.');
+}
+
+/** Exit non-zero with the message alone; a stack trace would only bury it. */
+function fail(message) {
+  console.error(`✗ no ZIP built: ${message}`);
+  process.exit(1);
+}
 
 /**
  * Archive the CONTENTS of `stageDir` at the archive root, using whichever
