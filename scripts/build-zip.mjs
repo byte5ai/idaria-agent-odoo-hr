@@ -4,8 +4,8 @@
  *
  *     npm ci && npm run package     # → out/<id>-<version>.zip
  *
- * Needs a built idaria core next to this checkout (see the `paths` in
- * tsconfig.json). The script type-checks and builds by itself and produces no
+ * Needs no idaria core checkout: the SDK packages are exact devDependencies
+ * from npm (ADR 0405). The script type-checks and builds by itself and produces no
  * ZIP when that fails: `tsc` emits JavaScript despite type errors, so packing
  * whatever sits in `dist/` would ship a build nobody has seen succeed.
  *
@@ -49,7 +49,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 const pkgRoot = process.cwd();
 
@@ -91,8 +91,22 @@ if (manifestVersion !== pkg.version) {
   );
 }
 
+// --- SDK version = compat.core floor (ADR 0405) ----------------------------
+const sdkVersion = pkg.devDependencies?.['@idaria/plugin-api'];
+if (!/^\d+\.\d+\.\d+$/.test(sdkVersion ?? '')) {
+  throw new Error(`package.json: devDependencies["@idaria/plugin-api"] must be an exact x.y.z version, got ${JSON.stringify(sdkVersion)}`);
+}
+const coreRange = manifestText.match(/^compat:[ \t]*(?:#[^\r\n]*)?\r?\n(?:[ \t]*(?:#[^\r\n]*)?\r?\n|[ \t]+[^\r\n]*\r?\n)*?[ \t]+core:[ \t]*["']?([^"'\r\n]+)/m)?.[1];
+if (coreRange === undefined) throw new Error('manifest.yaml: compat.core not found (expected a `core:` line inside the top-level `compat:` block)');
+const floor = coreRange.match(/^>=\s*(\d+)\.(\d+)(?:\.(\d+))?(?:\s|$)/);
+if (!floor) throw new Error(`manifest.yaml: compat.core must start with ">=x.y.z", got ${JSON.stringify(coreRange)}`);
+const floorVersion = `${floor[1]}.${floor[2]}.${floor[3] ?? '0'}`;
+if (floorVersion !== sdkVersion) {
+  throw new Error(`SDK drift: the build uses @idaria/plugin-api ${sdkVersion}, but compat.core promises hosts from ${floorVersion}. Make them equal (ADR 0405 §8): raise both to use a newer API.`);
+}
+
 // --- build -----------------------------------------------------------------
-assertCoreTypesPresent();
+assertSdkInstalled();
 // `tsc` never deletes output, so files from removed sources or from an earlier
 // failed run would otherwise end up in the ZIP.
 rmSync(join(pkgRoot, 'dist'), { recursive: true, force: true });
@@ -112,10 +126,10 @@ for (const rel of REQUIRED_FILES) {
 
 // --- package.json, without devDependencies ---------------------------------
 // devDependencies are meaningless inside a published artifact — nothing ever
-// installs them from a plugin ZIP — and in these repos they point at sibling
-// checkouts (`file:../odoo-bot/middleware/...`). Shipping those paths embeds
-// one machine's directory layout in a public artifact, and any host that did
-// run an install against it would fail on a path that exists nowhere but here.
+// installs them from a plugin ZIP — and ADR 0405 §7 keeps them out of it: the
+// exact SDK pins are build inputs, not something a host should read or install.
+// (They used to point at sibling checkouts, `file:../odoo-bot/middleware/...`,
+// which embedded one machine's directory layout in a public artifact.)
 // Every artifact the hub has received so far was cut from the monorepo, whose
 // package.json carried no devDependencies at all — so stripping them keeps the
 // output matching what has always been published instead of silently changing
@@ -153,29 +167,23 @@ createFlatZip({ zipPath, stageDir });
 console.log(`✓ built ${zipPath} (${statSync(zipPath).size} bytes)`);
 
 /**
- * Fail with an actionable message when a core package that `src/` imports has no
- * built type declarations. Without this, `tsc` reports a wall of TS2307/TS7006
- * that reads like a bug in this plugin. Only imported packages are required;
- * `paths` also maps some that no source file references.
+ * Fail with an actionable message when an SDK package that `src/` imports is not
+ * installed. Without this, `tsc` reports a wall of TS2307/TS7006 that reads like
+ * a bug in this plugin. The SDK packages are exact devDependencies from npm
+ * (ADR 0405), so `npm ci` installs them; only imported ones are required.
  */
-function assertCoreTypesPresent() {
-  const tsconfig = JSON.parse(readFileSync(join(pkgRoot, 'tsconfig.json'), 'utf8'));
+function assertSdkInstalled() {
   const sources = readdirSync(join(pkgRoot, 'src'), { recursive: true })
     .filter((file) => file.endsWith('.ts'))
     .map((file) => readFileSync(join(pkgRoot, 'src', file), 'utf8'));
 
-  const missing = Object.entries(tsconfig.compilerOptions?.paths ?? {})
-    .filter(([name]) => sources.some((text) => text.includes(`'${name}'`) || text.includes(`"${name}"`)))
-    .flatMap(([name, targets]) => {
-      const expected = targets.map((target) => resolve(pkgRoot, target));
-      return expected.some((file) => existsSync(file)) ? [] : [`  ${name}: ${expected.join(', ')}`];
-    });
+  const missing = Object.keys(pkg.devDependencies ?? {})
+    .filter((name) => name.startsWith('@idaria/'))
+    .filter((name) => sources.some((text) => text.includes(`'${name}'`) || text.includes(`"${name}"`)))
+    .filter((name) => !existsSync(join(pkgRoot, 'node_modules', name, 'package.json')));
 
   if (missing.length > 0) {
-    fail(
-      `core type declarations not found:\n${missing.join('\n')}\n` +
-        'Check out the idaria core (byte5ai/idaria) at that location next to this repository and build it.',
-    );
+    fail(`SDK packages not installed: ${missing.join(', ')} — run \`npm ci\` first.`);
   }
 }
 

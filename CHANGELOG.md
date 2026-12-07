@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Build against the SDK packages from npm (ADR 0405)
+
+- `@idaria/plugin-api` (`1.121.0`) and `@idaria/plugin-ui-helpers` (`0.2.0`) are exact devDependencies from npm; the `file:../odoo-bot/...` links and the `tsconfig` `paths` into a core checkout are gone, so the repo builds, tests and packs on its own.
+- `compat.core` is now `>=1.121.0 <2.0`: the lower bound equals the plugin-api devDependency, and `npm run package` fails when they drift apart (ADR 0405 §8). The ZIP's `package.json` carries no `devDependencies` (ADR 0405 §7).
+- `@idaria/orchestrator` and `@idaria/verifier` are no longer peer dependencies (no source file imports them; ADR 0405 decision 2), and `@idaria/verifier` is no longer a dev dependency. The `query_graph` tool still comes from `@idaria/integration-odoo` through the `odoo.agentToolkit.hr` service.
+- No version bump in this change. **Rollout:** the next release of this plugin installs only on idaria core v0.276.0 or newer (the first release with plugin-api 1.121.0). idaria.byte5.net runs v0.267, so publish to the Hub only after its next deploy / with the orchestrator's go.
+
 ## 0.5.1
 
 - Drop the unused `knowledgeGraph@1` from `requires:` (least privilege, ADR-0044, #8). The plugin never resolved it; it reaches the graph only through the `odoo.agentToolkit.hr` service. Activation order is unchanged: `depends_on` and `requires: odoo.agentToolkit.hr@^1` / `odoo.client@^1` still place it after `@idaria/integration-odoo`.
