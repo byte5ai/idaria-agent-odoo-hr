@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Drop the unused `knowledgeGraph@1` from `requires:` (least privilege, ADR-0044, #8). The plugin never resolved it; it reaches the graph only through the `odoo.agentToolkit.hr` service. Activation order is unchanged: `depends_on` and `requires: odoo.agentToolkit.hr@^1` / `odoo.client@^1` still place it after `@idaria/integration-odoo`.
+
 ## 0.5.0
 
 <!-- rebrand-keep:start -->
