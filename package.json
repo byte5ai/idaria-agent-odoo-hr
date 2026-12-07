@@ -26,8 +26,6 @@
   "peerDependencies": {
     "@idaria/plugin-api": "*",
     "@idaria/plugin-ui-helpers": "*",
-    "@idaria/orchestrator": "*",
-    "@idaria/verifier": "*",
     "express": "^5.1.0"
   },
   "devDependencies": {
@@ -35,8 +33,8 @@
     "@types/node": "^25.6.0",
     "@types/express": "^5.0.6",
     "express": "^5.1.0",
-    "@idaria/verifier": "file:../odoo-bot/middleware/packages/harness-verifier",
-    "@idaria/plugin-ui-helpers": "file:../odoo-bot/middleware/packages/harness-ui-helpers"
+    "@idaria/plugin-api": "1.121.0",
+    "@idaria/plugin-ui-helpers": "0.2.0"
   },
   "engines": {
     "node": ">=20"

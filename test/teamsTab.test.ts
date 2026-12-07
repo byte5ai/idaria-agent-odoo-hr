@@ -177,7 +177,9 @@ describe('manifest', () => {
     assert.ok(paths.includes(`- "${TEAMS_MOUNT_PATH}"`), `public_paths must list ${TEAMS_MOUNT_PATH}`);
   });
 
-  it('requires a core with capability plugins and auth: teams-sso (>= 1.78.0)', () => {
-    assert.match(manifest, /^ {2}core: ">=1\.78\.0 <2\.0"$/m);
+  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 1.121.0 is
+  // above 1.78.0 (capability plugins) and 1.51.0 (auth: teams-sso).
+  it('requires a core with capability plugins and auth: teams-sso (>= 1.121.0)', () => {
+    assert.match(manifest, /^ {2}core: ">=1\.121\.0 <2\.0"$/m);
   });
 });
