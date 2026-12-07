@@ -64,10 +64,19 @@ npm test             # node:test (compiled to .test-build/)
 
 `@idaria/plugin-api` and `@idaria/orchestrator` are **peer dependencies**,
 provided by the idaria host at runtime. `@idaria/verifier` and
-`@idaria/plugin-ui-helpers` are additionally linked as `file:` devDependencies
-(imported at the value level, not just typed) so local typechecking and
-builds are green standalone — see `paths` in `tsconfig.json`, which assumes a
-sibling `odoo-bot` checkout.
+`@idaria/plugin-ui-helpers` are additionally linked as `file:` devDependencies.
+
+**Prerequisite:** a checkout of the idaria core
+([`byte5ai/idaria`](https://github.com/byte5ai/idaria)) next to this repository
+under the directory name `odoo-bot` (see `paths` in `tsconfig.json`), with its
+packages built:
+
+```bash
+cd ../odoo-bot/middleware && npm ci && npm run build
+```
+
+A symlink named `odoo-bot` works too (on Windows, a directory junction). Without
+the built core, `npm run package` stops and names the missing files.
 
 ## Manifest
 
