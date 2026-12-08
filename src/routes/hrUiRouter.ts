@@ -25,38 +25,30 @@ export interface HrUiRouterOptions {
   readonly log?: (...args: unknown[]) => void;
 }
 
-/**
- * Plugin-served HR dashboards for the BROWSER (operator session). Mounted
- * under `/p/agent-odoo-hr` with `auth: 'session'`. Teams tabs use the
- * shell under `/p/agent-odoo-hr/teams` and the `auth: 'teams-sso'` data
- * router from `createHrTeamsDataRouter` instead (idaria#1620).
- *
- * Each route SSR-fetches its data from Odoo HR on every request. With
- * `refreshSeconds: 60` the Tab self-fills — a vacation entered in
- * Odoo surfaces in the Tab within a minute, with zero client-side JS.
- *
- * Errors during the Odoo fetch render an inline banner instead of a
- * crashed 500 — the Tab degrades gracefully when the integration is
- * misconfigured or Odoo is reachable-but-slow.
- */
-export function createHrUiRouter(opts: HrUiRouterOptions): Router {
-  const router = Router();
-  router.get('/birthdays', birthdaysHandler(opts));
-  router.get('/absences', absencesHandler(opts));
-  return router;
-}
+/** The HR pages. Each has its own access scope (ADR 0424), so each is
+ *  registered under its own prefix. */
+export type HrPageId = 'birthdays' | 'absences';
 
 /**
- * The Teams-tab data pages (mounted under `/p/agent-odoo-hr/teams/_data`,
- * `auth: 'teams-sso'`): the same pages as the browser view. Absences carry
- * no leave type on either surface. Sick leave is health data (Art. 9 GDPR):
+ * One HR page, served at the root of the prefix it is registered under:
+ * `/p/agent-odoo-hr/<page>` in the browser (`auth: 'session'`) and
+ * `/p/agent-odoo-hr/teams/_data/<page>` for the Teams tab (`auth:
+ * 'teams-sso'`). Both surfaces render the same page. Absences carry no leave
+ * type on either surface. Sick leave is health data (Art. 9 GDPR):
  * `fetchAbsences` does not read it from Odoo, and every row passes
  * `absenceRow`, an allowlist projection.
+ *
+ * Each request SSR-fetches its data from Odoo HR. With `refreshSeconds: 60`
+ * the tab self-fills — a vacation entered in Odoo surfaces within a minute,
+ * with zero client-side JS.
+ *
+ * Errors during the Odoo fetch render an inline banner instead of a crashed
+ * 500 — the page degrades gracefully when the integration is misconfigured
+ * or Odoo is reachable-but-slow.
  */
-export function createHrTeamsDataRouter(opts: HrUiRouterOptions): Router {
+export function createHrPageRouter(page: HrPageId, opts: HrUiRouterOptions): Router {
   const router = Router();
-  router.get('/birthdays', birthdaysHandler(opts));
-  router.get('/absences', absencesHandler(opts));
+  router.get('/', page === 'birthdays' ? birthdaysHandler(opts) : absencesHandler(opts));
   return router;
 }
 

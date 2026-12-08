@@ -16,6 +16,7 @@ import type {
   ToolRegistrationOptions,
 } from '@idaria/plugin-api';
 
+import { HR_ACCESS_SCOPES } from '../src/accessScopes.js';
 import { registerToolkitTools } from '../src/registerTools.js';
 import { HR_TOOL_DOCS, HR_TOOL_NAMES, HR_TOOL_RENAME } from '../src/toolDocs.js';
 
@@ -78,6 +79,7 @@ describe('registerToolkitTools', () => {
     const dispose = registerToolkitTools(ctx, [graphTool, executeTool], {
       rename: HR_TOOL_RENAME,
       docs: HR_TOOL_DOCS,
+      accessScope: HR_ACCESS_SCOPES.records,
     });
     assert.deepEqual(registered.map((r) => r.spec.name), [HR_TOOL_NAMES.graph, HR_TOOL_NAMES.execute]);
     const graph = registered[0]!.spec;
@@ -95,7 +97,7 @@ describe('registerToolkitTools', () => {
   it("hands each tool's piiFields to the kernel, so the Privacy Shield masks them", () => {
     const { ctx, registered } = fakeCtx();
     const tools = [graphTool, executeTool];
-    registerToolkitTools(ctx, tools, { rename: HR_TOOL_RENAME });
+    registerToolkitTools(ctx, tools, { rename: HR_TOOL_RENAME, accessScope: HR_ACCESS_SCOPES.records });
     assert.equal(registered.length, tools.length);
     registered.forEach((entry, i) => {
       assert.deepEqual(
@@ -110,11 +112,29 @@ describe('registerToolkitTools', () => {
     assert.equal(graph.options?.piiFields, undefined, 'a tool without a declaration gets none');
   });
 
+  it('registers every tool with the access scope hr.records (ADR 0424)', () => {
+    const { ctx, registered } = fakeCtx();
+    registerToolkitTools(ctx, [graphTool, executeTool], {
+      rename: HR_TOOL_RENAME,
+      accessScope: HR_ACCESS_SCOPES.records,
+    });
+    assert.equal(registered.length, 2);
+    for (const entry of registered) {
+      assert.equal(entry.options?.accessScope, 'hr.records', `${entry.spec.name} is not scoped`);
+    }
+  });
+
+  it('tells the agent about the scope in both tool descriptions', () => {
+    for (const name of Object.values(HR_TOOL_NAMES)) {
+      assert.match(HR_TOOL_DOCS[name] ?? '', /only HR tools run in it/, name);
+    }
+  });
+
   it('refuses a toolkit tool without an instance-unique name and unregisters the rest', () => {
     const { ctx, registered } = fakeCtx();
     const stray: LocalSubAgentTool = { ...executeTool, spec: { ...executeTool.spec, name: 'other_tool' } };
     assert.throws(
-      () => registerToolkitTools(ctx, [graphTool, stray], { rename: HR_TOOL_RENAME }),
+      () => registerToolkitTools(ctx, [graphTool, stray], { rename: HR_TOOL_RENAME, accessScope: HR_ACCESS_SCOPES.records }),
       /other_tool/,
     );
     assert.equal(registered.length, 0);

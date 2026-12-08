@@ -39,21 +39,48 @@ Tools (both `side_effects: read`):
 The old names were private to the sub-agent. As native tools they are
 instance-wide and the accounting plugin has the same two, so each scope has its
 own prefix. The plugin also serves the HR dashboards below. Needs an idaria
-core with plugin-api >= 1.121.0, the SDK version the build uses (ADR 0405 §8;
-kind `tool` and `agent_templates` alone would need >= 1.78.0).
+core with plugin-api >= 1.135.0, the SDK version the build uses (ADR 0405 §8)
+and the first core that enforces access scopes at routes and tools.
+
+## Access scopes
+
+Every page and both tools sit behind an access scope (ADR 0424), declared in
+`permissions.access_scopes` of the manifest. The operator binds each scope to
+people and groups on the plugin page; administrators hold every scope, and a
+scope nobody is bound to admits administrators only. The kernel checks the
+scope before the plugin's code runs.
+
+| Scope | Label | Covers |
+|-------|-------|--------|
+| `hr.birthdays` | Birthdays / Geburtstage | birthday page, browser and Teams tab |
+| `hr.absences` | Absences / Abwesenheiten | absence page, browser and Teams tab |
+| `hr.records` | HR queries by agents / Personalabfragen durch Agenten | `odoo_hr_query_graph`, `odoo_hr_execute` |
+
+A scoped tool runs only when everyone its answer reaches holds the scope (in a
+routine, trigger, workflow or API key call: the person who set it up), and
+its result keeps the scope wherever it goes later. Both tools share one scope
+because, once a turn holds an HR result, the kernel admits only tools of the
+same scope in that turn.
+
+The plugin activates only on a core that publishes `ctx.accessScopes`; on any
+other core it registers nothing, so HR data is never served unchecked.
 
 ## UI routes and Teams tabs
 
-| Path | Auth | Serves |
-|------|------|--------|
-| `/p/agent-odoo-hr/{birthdays,absences}` | `session` | browser view |
-| `/p/agent-odoo-hr/teams/{birthdays,absences}` | `public` | data-free shell: Teams SSO token → loads the data page |
-| `/p/agent-odoo-hr/teams/_data/{birthdays,absences}` | `teams-sso` | Teams view (any tenant member) |
+| Path | Auth | Scope | Serves |
+|------|------|-------|--------|
+| `/p/agent-odoo-hr/birthdays` | `session` | `hr.birthdays` | browser view |
+| `/p/agent-odoo-hr/absences` | `session` | `hr.absences` | browser view |
+| `/p/agent-odoo-hr/teams/{birthdays,absences}` | `public` | none | data-free shell: Teams SSO token → loads the data page |
+| `/p/agent-odoo-hr/teams/_data/birthdays` | `teams-sso` | `hr.birthdays` | Teams view |
+| `/p/agent-odoo-hr/teams/_data/absences` | `teams-sso` | `hr.absences` | Teams view |
 
 The Teams prefix is declared in `permissions.public_paths` and is only served
-after the operator grants it (requires idaria core with plugin-api >= 1.51.0,
-byte5ai/idaria#1620). No absences page shows the leave type (sick leave is
-health data): the plugin does not read it from Odoo.
+after the operator grants it (byte5ai/idaria#1620). Every signed-in account is
+an administrator today, so on the browser pages the scope narrows nothing yet;
+in the Teams tab it admits only administrators and the people and groups the
+scope is bound to. No absences page shows the leave type (sick leave is health
+data): the plugin does not read it from Odoo.
 
 ## Build, typecheck
 

@@ -13,19 +13,28 @@
  * On top of the tools, the plugin mounts its own Teams dashboards (birthdays /
  * absences) — HR-specific UI, not shared agent plumbing.
  *
+ * Every page and every tool sits behind an access scope (ADR 0424,
+ * `accessScopes.ts`): the operator binds it to people and groups, the kernel
+ * checks it. A kernel that does not enforce scopes publishes no
+ * `ctx.accessScopes`; then the plugin registers nothing and its activation
+ * fails, so HR data is never served unchecked.
+ *
  * Requires @idaria/integration-odoo >= 0.8.0 (publishes odoo.agentToolkit.*).
  */
 
 import type { LocalSubAgentTool, PluginContext } from '@idaria/plugin-api';
 
+import { HR_ACCESS_SCOPES } from './accessScopes.js';
 import { registerToolkitTools } from './registerTools.js';
 import { HR_TOOL_DOCS, HR_TOOL_RENAME } from './toolDocs.js';
-import { createHrTeamsDataRouter, createHrUiRouter } from './routes/hrUiRouter.js';
+import { createHrPageRouter } from './routes/hrUiRouter.js';
 import type { OdooExecutor } from './routes/hrDataSource.js';
+import { scopedRouter } from './routes/scopedRouter.js';
 import {
   TEAMS_TAB_DATA_SEGMENT,
   TEAMS_TAB_SEGMENT,
-  createTeamsTabRouters,
+  createTeamsTabShell,
+  teamsSsoOnly,
 } from './routes/teamsTabRouter.js';
 
 const AGENT_TOOLKIT_SERVICE = 'odoo.agentToolkit.hr';
@@ -35,10 +44,13 @@ const ODOO_CLIENT_SERVICE = 'odoo.client';
 export const UI_MOUNT_PATH = '/p/agent-odoo-hr';
 /** Teams-tab mount — must equal the manifest's permissions.public_paths entry. */
 export const TEAMS_MOUNT_PATH = UI_MOUNT_PATH + TEAMS_TAB_SEGMENT;
+/** Teams-tab data pages: `<TEAMS_DATA_PATH>/<page>`, one `teams-sso` route each. */
+export const TEAMS_DATA_PATH = TEAMS_MOUNT_PATH + TEAMS_TAB_DATA_SEGMENT;
 
-const PAGES = [
+export const PAGES = [
   {
     routeId: 'birthdays',
+    scope: HR_ACCESS_SCOPES.birthdays,
     path: '/birthdays',
     title: 'Odoo-HR — Geburtstage',
     description:
@@ -47,6 +59,7 @@ const PAGES = [
   },
   {
     routeId: 'absences',
+    scope: HR_ACCESS_SCOPES.absences,
     path: '/absences',
     title: 'Odoo-HR — Abwesenheiten',
     description:
@@ -78,10 +91,11 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   // via the shared `odoo.client` service (published by @idaria/integration-
   // odoo). Route handlers catch fetch failures and render an inline banner.
   //
-  // Two surfaces (idaria#1620):
-  //   /p/agent-odoo-hr/<page>              browser, operator session
+  // Two surfaces (idaria#1620), one route and one access scope per page
+  // (ADR 0424):
+  //   /p/agent-odoo-hr/<page>              browser, operator session + scope
   //   /p/agent-odoo-hr/teams/<page>        data-free Teams shell, public
-  //   /p/agent-odoo-hr/teams/_data/<page>  Teams SSO (any tenant member)
+  //   /p/agent-odoo-hr/teams/_data/<page>  Teams SSO + scope
   // Absences carry no leave type on any surface; it is not read from Odoo.
   const odooClient = ctx.services.get<OdooExecutor>(ODOO_CLIENT_SERVICE);
   if (!odooClient) {
@@ -89,41 +103,78 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
       `agent-odoo-hr: required service '${ODOO_CLIENT_SERVICE}' not published — @idaria/integration-odoo must publish OdooClient before this agent.`,
     );
   }
+
+  // ADR 0424 §11 — the one feature test. Without `ctx.accessScopes` the kernel
+  // would ignore `scope` and `accessScope` and serve every page and tool
+  // unchecked. Everything this plugin serves is HR data, so it registers
+  // nothing and fails the activation where the operator sees it.
+  if (!ctx.accessScopes) {
+    throw new Error(
+      'agent-odoo-hr: this kernel does not enforce access scopes (ctx.accessScopes is missing; plugin-api >= 1.135.0 needed). The plugin serves HR data only behind its access scopes, so it registers nothing.',
+    );
+  }
+
   const routerOpts = { odooClient, log: (...args: unknown[]) => ctx.log(...args) };
-  const teamsTab = createTeamsTabRouters({
+  const shell = createTeamsTabShell({
     mountPath: TEAMS_MOUNT_PATH,
     dataSegment: TEAMS_TAB_DATA_SEGMENT,
     pages: PAGES.map((p) => ({ path: p.path, title: p.title })),
-    dataRouter: createHrTeamsDataRouter(routerOpts),
   });
-  const disposers: Array<() => void> = [
-    ctx.routes.register(UI_MOUNT_PATH, createHrUiRouter(routerOpts), { auth: 'session' }),
-    ctx.routes.register(TEAMS_MOUNT_PATH, teamsTab.shell, { auth: 'public' }),
-    ctx.routes.register(TEAMS_MOUNT_PATH + TEAMS_TAB_DATA_SEGMENT, teamsTab.data, {
-      auth: 'teams-sso',
-    }),
+  const disposers: Array<() => void> = [];
+  const disposeAll = (): void => {
+    for (const dispose of disposers.splice(0)) dispose();
+  };
+  // One push per registration: a later throw then still disposes every
+  // handle taken before it.
+  try {
+    for (const p of PAGES) {
+      disposers.push(
+        ctx.routes.register(
+          UI_MOUNT_PATH + p.path,
+          scopedRouter(p.scope, createHrPageRouter(p.routeId, routerOpts)),
+          { auth: 'session', scope: p.scope },
+        ),
+      );
+      disposers.push(
+        ctx.routes.register(
+          TEAMS_DATA_PATH + p.path,
+          teamsSsoOnly(scopedRouter(p.scope, createHrPageRouter(p.routeId, routerOpts))),
+          { auth: 'teams-sso', scope: p.scope },
+        ),
+      );
+    }
+    disposers.push(ctx.routes.register(TEAMS_MOUNT_PATH, shell, { auth: 'public' }));
     // The descriptor path is what channel-teams pins as the tab URL → the shell.
-    ...PAGES.map((p) =>
-      ctx.uiRoutes.register({
-        routeId: p.routeId,
-        path: TEAMS_TAB_SEGMENT + p.path,
-        title: p.title,
-        description: p.description,
-        order: p.order,
-      }),
-    ),
-  ];
+    for (const p of PAGES) {
+      disposers.push(
+        ctx.uiRoutes.register({
+          routeId: p.routeId,
+          path: TEAMS_TAB_SEGMENT + p.path,
+          title: p.title,
+          description: p.description,
+          order: p.order,
+        }),
+      );
+    }
+  } catch (err) {
+    disposeAll();
+    throw err;
+  }
   ctx.log(
-    `odoo-hr uiRoutes mounted at ${UI_MOUNT_PATH}/{birthdays,absences} (session) + ${TEAMS_MOUNT_PATH}/{birthdays,absences} (Teams SSO)`,
+    `odoo-hr uiRoutes mounted at ${UI_MOUNT_PATH}/{birthdays,absences} (session) + ${TEAMS_MOUNT_PATH}/{birthdays,absences} (Teams SSO), each behind its access scope`,
   );
 
   // Every toolkit tool goes to the kernel's tool runtime.
   try {
     disposers.push(
-      registerToolkitTools(ctx, toolkit.tools, { rename: HR_TOOL_RENAME, docs: HR_TOOL_DOCS }),
+      registerToolkitTools(ctx, toolkit.tools, {
+        rename: HR_TOOL_RENAME,
+        docs: HR_TOOL_DOCS,
+        accessScope: HR_ACCESS_SCOPES.records,
+      }),
     );
   } catch (err) {
-    for (const dispose of disposers) dispose();
+    disposeAll();
     throw err;
   }
 
@@ -136,7 +187,7 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   return {
     async close() {
       ctx.log('deactivating odoo-hr tools');
-      for (const dispose of disposers) dispose();
+      disposeAll();
     },
   };
 }

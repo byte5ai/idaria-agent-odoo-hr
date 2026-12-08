@@ -1,7 +1,8 @@
 /**
  * Teams-tab surface (byte5ai/idaria#1620): data-free shell, fail-closed
- * teams-sso data mount, manifest declaration — and the privacy rule that the
- * Teams absences view never carries the leave type (sick leave = health data).
+ * teams-sso data mount, access scope per page (ADR 0424), manifest
+ * declaration — and the privacy rule that the Teams absences view never
+ * carries the leave type (sick leave = health data).
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,11 +11,59 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
+import type { Express, RequestHandler } from 'express';
 
-import { TEAMS_MOUNT_PATH, UI_MOUNT_PATH } from '../src/plugin.js';
-import { createHrTeamsDataRouter, createHrUiRouter } from '../src/routes/hrUiRouter.js';
+import { PAGES, TEAMS_DATA_PATH, TEAMS_MOUNT_PATH, UI_MOUNT_PATH } from '../src/plugin.js';
+import { createHrPageRouter, type HrUiRouterOptions } from '../src/routes/hrUiRouter.js';
 import type { OdooExecutor } from '../src/routes/hrDataSource.js';
-import { TEAMS_TAB_DATA_SEGMENT, createTeamsTabRouters } from '../src/routes/teamsTabRouter.js';
+import { scopedRouter } from '../src/routes/scopedRouter.js';
+import {
+  TEAMS_TAB_DATA_SEGMENT,
+  createTeamsTabShell,
+  teamsSsoOnly,
+} from '../src/routes/teamsTabRouter.js';
+
+const ALL_SCOPES = 'hr.birthdays,hr.absences';
+
+/**
+ * Stand-in for the kernel: `x-test-sso: 1` marks a verified Teams user;
+ * `x-test-scopes` lists the scopes the kernel states on `req.idariaCaller`.
+ * Without that header the kernel stated no caller.
+ */
+const standInKernel: RequestHandler = (req, _res, next) => {
+  if (req.header('x-test-sso') === '1') {
+    (req as { teamsSsoUser?: unknown }).teamsSsoUser = { oid: 'o', tenantId: 't', appId: 'a' };
+  }
+  const scopes = req.header('x-test-scopes');
+  if (scopes !== undefined) {
+    (req as { idariaCaller?: unknown }).idariaCaller = Object.freeze({
+      kind: req.header('x-test-sso') === '1' ? 'teams-sso' : 'session',
+      principal: 'user:erika.mustermann@example.test',
+      administrator: false,
+      scopes: scopes
+        .split(',')
+        .filter((id) => id.length > 0)
+        .map((id) => ({ id, via: 'binding' })),
+    });
+  }
+  next();
+};
+
+/** Mounts the pages the way activate() registers them: one prefix per page
+ *  and surface, each behind its scope. */
+function mountPages(app: Express, opts: HrUiRouterOptions): void {
+  for (const p of PAGES) {
+    app.use(
+      TEAMS_DATA_PATH + p.path,
+      standInKernel,
+      teamsSsoOnly(scopedRouter(p.scope, createHrPageRouter(p.routeId, opts))),
+    );
+    app.use(UI_MOUNT_PATH + p.path, standInKernel, scopedRouter(p.scope, createHrPageRouter(p.routeId, opts)));
+  }
+}
+
+const SSO = { 'x-test-sso': '1', 'x-test-scopes': ALL_SCOPES };
+const SESSION = { 'x-test-scopes': ALL_SCOPES };
 
 const LEAVE_TYPE_NAME = 'Krankheit (AU-Bescheinigung)';
 
@@ -87,29 +136,17 @@ describe('Teams tab surface', () => {
 
   before(async () => {
     const opts = { odooClient: fakeOdoo(calls, leaveFields), log: () => {} };
-    const teams = createTeamsTabRouters({
+    const shell = createTeamsTabShell({
       mountPath: TEAMS_MOUNT_PATH,
       dataSegment: TEAMS_TAB_DATA_SEGMENT,
       pages: [
         { path: '/birthdays', title: 'Geburtstage' },
         { path: '/absences', title: 'Abwesenheiten' },
       ],
-      dataRouter: createHrTeamsDataRouter(opts),
     });
     const app = express();
-    // Stand-in for the kernel: `x-test-sso: 1` marks a verified Teams user.
-    app.use(
-      TEAMS_MOUNT_PATH + TEAMS_TAB_DATA_SEGMENT,
-      (req, _res, next) => {
-        if (req.header('x-test-sso') === '1') {
-          (req as { teamsSsoUser?: unknown }).teamsSsoUser = { oid: 'o', tenantId: 't', appId: 'a' };
-        }
-        next();
-      },
-      teams.data,
-    );
-    app.use(TEAMS_MOUNT_PATH, teams.shell);
-    app.use(UI_MOUNT_PATH, createHrUiRouter(opts));
+    mountPages(app, opts);
+    app.use(TEAMS_MOUNT_PATH, shell);
     server = app.listen(0);
     await new Promise((r) => server.once('listening', r));
     base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
@@ -135,21 +172,54 @@ describe('Teams tab surface', () => {
   it('data router answers 401 without req.teamsSsoUser', async () => {
     for (const page of ['/birthdays', '/absences']) {
       const before = calls.length;
-      const res = await fetch(`${base}${TEAMS_MOUNT_PATH}/_data${page}`);
+      const res = await fetch(`${base}${TEAMS_MOUNT_PATH}/_data${page}`, { headers: SESSION });
       assert.equal(res.status, 401);
       assert.deepEqual(await res.json(), { code: 'auth.teams_sso_required' });
       assert.equal(calls.length, before, 'no Odoo read before auth');
     }
   });
 
+  it('refuses every page when the kernel stated no caller (fail closed)', async () => {
+    for (const path of [
+      `${TEAMS_DATA_PATH}/birthdays`,
+      `${TEAMS_DATA_PATH}/absences`,
+      `${UI_MOUNT_PATH}/birthdays`,
+      `${UI_MOUNT_PATH}/absences`,
+    ]) {
+      const before = calls.length;
+      const res = await fetch(`${base}${path}`, { headers: { 'x-test-sso': '1' } });
+      assert.equal(res.status, 403, path);
+      const body = (await res.json()) as { code: string; message: string };
+      assert.equal(body.code, 'access.scope_required', path);
+      assert.doesNotMatch(JSON.stringify(body), /hr\./, `${path}: the refusal names a scope`);
+      assert.equal(calls.length, before, `${path}: Odoo read without the scope`);
+    }
+  });
+
+  it('serves each page only to a caller who holds its own scope', async () => {
+    const onlyBirthdays = { 'x-test-sso': '1', 'x-test-scopes': 'hr.birthdays' };
+    assert.equal((await fetch(`${base}${TEAMS_DATA_PATH}/birthdays`, { headers: onlyBirthdays })).status, 200);
+    const before = calls.length;
+    const refused = await fetch(`${base}${TEAMS_DATA_PATH}/absences`, { headers: onlyBirthdays });
+    assert.equal(refused.status, 403);
+    assert.equal(calls.length, before, 'no Odoo read for the refused page');
+
+    const onlyAbsences = { 'x-test-scopes': 'hr.absences' };
+    assert.equal((await fetch(`${base}${UI_MOUNT_PATH}/absences`, { headers: onlyAbsences })).status, 200);
+    assert.equal((await fetch(`${base}${UI_MOUNT_PATH}/birthdays`, { headers: onlyAbsences })).status, 403);
+
+    const scopeOfOtherTools = { 'x-test-sso': '1', 'x-test-scopes': 'hr.records' };
+    assert.equal((await fetch(`${base}${TEAMS_DATA_PATH}/birthdays`, { headers: scopeOfOtherTools })).status, 403);
+  });
+
   it('Teams birthdays are served unchanged', async () => {
-    const res = await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/birthdays`, { headers: { 'x-test-sso': '1' } });
+    const res = await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/birthdays`, { headers: SSO });
     assert.equal(res.status, 200);
     assert.match(await res.text(), /Erika Mustermann/);
   });
 
   it('Teams absences omit the leave type (no label, badge, attribute or raw name)', async () => {
-    const res = await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/absences`, { headers: { 'x-test-sso': '1' } });
+    const res = await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/absences`, { headers: SSO });
     assert.equal(res.status, 200);
     const body = await res.text();
     // Person, from–to and duration are there …
@@ -165,7 +235,7 @@ describe('Teams tab surface', () => {
   });
 
   it('the browser view carries no leave type either', async () => {
-    const res = await fetch(`${base}${UI_MOUNT_PATH}/absences`);
+    const res = await fetch(`${base}${UI_MOUNT_PATH}/absences`, { headers: SESSION });
     assert.equal(res.status, 200);
     const body = await res.text();
     assert.match(body, /Erika Mustermann/);
@@ -175,8 +245,8 @@ describe('Teams tab surface', () => {
 
   it('reads only the allowlisted hr.leave fields (no leave type, no free text)', async () => {
     leaveFields.length = 0;
-    await (await fetch(`${base}${UI_MOUNT_PATH}/absences`)).text();
-    await (await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/absences`, { headers: { 'x-test-sso': '1' } })).text();
+    await (await fetch(`${base}${UI_MOUNT_PATH}/absences`, { headers: SESSION })).text();
+    await (await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/absences`, { headers: SSO })).text();
     assert.equal(leaveFields.length, 2, 'precondition: both absences queries ran');
     for (const requested of leaveFields) assert.deepEqual(requested, LEAVE_FIELDS);
   });
@@ -191,10 +261,12 @@ describe('manifest', () => {
     assert.ok(paths.includes(`- "${TEAMS_MOUNT_PATH}"`), `public_paths must list ${TEAMS_MOUNT_PATH}`);
   });
 
-  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 1.121.0 is
-  // above 1.78.0 (capability plugins) and 1.51.0 (auth: teams-sso).
-  it('requires a core with capability plugins and auth: teams-sso (>= 1.121.0)', () => {
-    assert.match(manifest, /^ {2}core: ">=1\.121\.0 <2\.0"$/m);
+  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 1.135.0 is
+  // the first core that enforces access scopes at routes and tools and
+  // publishes ctx.accessScopes (ADR 0424 §11), above 1.78.0 (capability
+  // plugins) and 1.51.0 (auth: teams-sso).
+  it('requires a core that enforces access scopes (>= 1.135.0)', () => {
+    assert.match(manifest, /^ {2}core: ">=1\.135\.0 <2\.0"$/m);
   });
 });
 
@@ -212,15 +284,7 @@ describe('Odoo failure on a page', () => {
     };
     const opts = { odooClient: failing, log: (...args: unknown[]) => void logged.push(args) };
     const app = express();
-    app.use(
-      TEAMS_MOUNT_PATH + TEAMS_TAB_DATA_SEGMENT,
-      (req, _res, next) => {
-        (req as { teamsSsoUser?: unknown }).teamsSsoUser = { oid: 'o', tenantId: 't', appId: 'a' };
-        next();
-      },
-      createHrTeamsDataRouter(opts),
-    );
-    app.use(UI_MOUNT_PATH, createHrUiRouter(opts));
+    mountPages(app, opts);
     server = app.listen(0);
     await new Promise((r) => server.once('listening', r));
     base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
@@ -238,7 +302,7 @@ describe('Odoo failure on a page', () => {
       `${UI_MOUNT_PATH}/birthdays`,
       `${UI_MOUNT_PATH}/absences`,
     ]) {
-      const res = await fetch(`${base}${path}`);
+      const res = await fetch(`${base}${path}`, { headers: SSO });
       assert.equal(res.status, 200, path);
       const body = await res.text();
       assert.match(body, /Odoo HR konnte nicht gelesen werden/, path);

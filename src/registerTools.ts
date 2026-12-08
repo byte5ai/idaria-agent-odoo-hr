@@ -24,6 +24,11 @@ import type {
  * `odoo_execute` result, and the Privacy Shield masks a declared field even
  * where its classifier or an operator's non-personal entry would let it
  * through.
+ *
+ * Every tool is registered with the plugin's access scope `hr.records`
+ * (ADR 0424, `accessScope`): the kernel runs it only when everyone its answer
+ * reaches holds the scope, or, in an unattended run, when the run's
+ * originator does, and labels the result with the scope.
  */
 
 export interface RegisterToolkitOptions {
@@ -31,6 +36,8 @@ export interface RegisterToolkitOptions {
   readonly rename: Readonly<Record<string, string>>;
   /** Text appended to a description, keyed by the NEW tool name. */
   readonly docs?: Readonly<Record<string, string>>;
+  /** Access scope every tool is registered with; declared in the manifest. */
+  readonly accessScope: string;
 }
 
 function renameInText(text: string, rename: Readonly<Record<string, string>>): string {
@@ -83,7 +90,10 @@ export function registerToolkitTools(
             const result = await tool.handle(input);
             return typeof result === 'string' ? result : result.output;
           },
-          tool.piiFields !== undefined ? { piiFields: tool.piiFields } : undefined,
+          {
+            accessScope: opts.accessScope,
+            ...(tool.piiFields !== undefined ? { piiFields: tool.piiFields } : {}),
+          },
         ),
       );
     }
