@@ -25,10 +25,14 @@ function isoDay(offsetDays: number): string {
 }
 
 /** Fake Odoo: one sick leave running today, one sick leave next week. */
-function fakeOdoo(calls: string[]): OdooExecutor {
+/** The only hr.leave fields the absences pages may request. */
+const LEAVE_FIELDS = ['id', 'employee_id', 'date_from', 'date_to', 'state', 'department_id', 'number_of_days'];
+
+function fakeOdoo(calls: string[], leaveFields: unknown[] = []): OdooExecutor {
   return {
     async execute(req) {
       calls.push(req.model);
+      if (req.model === 'hr.leave') leaveFields.push(req.kwargs['fields']);
       if (req.model === 'hr.leave') {
         return [
           {
@@ -63,7 +67,7 @@ function fakeOdoo(calls: string[]): OdooExecutor {
   };
 }
 
-/** Every leave-type label and badge class the browser view can render. */
+/** Every leave-type label and badge class an absences page could carry. */
 const LEAVE_TYPE_MARKERS = [
   /krank/i,
   /sick/i,
@@ -77,11 +81,12 @@ const LEAVE_TYPE_MARKERS = [
 
 describe('Teams tab surface', () => {
   const calls: string[] = [];
+  const leaveFields: unknown[] = [];
   let server: Server;
   let base: string;
 
   before(async () => {
-    const opts = { odooClient: fakeOdoo(calls), log: () => {} };
+    const opts = { odooClient: fakeOdoo(calls, leaveFields), log: () => {} };
     const teams = createTeamsTabRouters({
       mountPath: TEAMS_MOUNT_PATH,
       dataSegment: TEAMS_TAB_DATA_SEGMENT,
@@ -159,12 +164,21 @@ describe('Teams tab surface', () => {
     for (const marker of LEAVE_TYPE_MARKERS) assert.doesNotMatch(body, marker);
   });
 
-  it('control: the session-gated browser view still shows the leave type', async () => {
+  it('the browser view carries no leave type either', async () => {
     const res = await fetch(`${base}${UI_MOUNT_PATH}/absences`);
     assert.equal(res.status, 200);
     const body = await res.text();
-    assert.match(body, /Krank/);
-    assert.match(body, /bg-rose-100/);
+    assert.match(body, /Erika Mustermann/);
+    assert.ok(!body.includes(LEAVE_TYPE_NAME));
+    for (const marker of LEAVE_TYPE_MARKERS) assert.doesNotMatch(body, marker);
+  });
+
+  it('reads only the allowlisted hr.leave fields (no leave type, no free text)', async () => {
+    leaveFields.length = 0;
+    await (await fetch(`${base}${UI_MOUNT_PATH}/absences`)).text();
+    await (await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/absences`, { headers: { 'x-test-sso': '1' } })).text();
+    assert.equal(leaveFields.length, 2, 'precondition: both absences queries ran');
+    for (const requested of leaveFields) assert.deepEqual(requested, LEAVE_FIELDS);
   });
 });
 
@@ -181,5 +195,58 @@ describe('manifest', () => {
   // above 1.78.0 (capability plugins) and 1.51.0 (auth: teams-sso).
   it('requires a core with capability plugins and auth: teams-sso (>= 1.121.0)', () => {
     assert.match(manifest, /^ {2}core: ">=1\.121\.0 <2\.0"$/m);
+  });
+});
+
+describe('Odoo failure on a page', () => {
+  const ODOO_TEXT = 'database "acme-prod" does not exist; AccessError: hr.leave for uid 42';
+  const logged: unknown[][] = [];
+  let server: Server;
+  let base: string;
+
+  before(async () => {
+    const failing: OdooExecutor = {
+      async execute() {
+        throw new Error(ODOO_TEXT);
+      },
+    };
+    const opts = { odooClient: failing, log: (...args: unknown[]) => void logged.push(args) };
+    const app = express();
+    app.use(
+      TEAMS_MOUNT_PATH + TEAMS_TAB_DATA_SEGMENT,
+      (req, _res, next) => {
+        (req as { teamsSsoUser?: unknown }).teamsSsoUser = { oid: 'o', tenantId: 't', appId: 'a' };
+        next();
+      },
+      createHrTeamsDataRouter(opts),
+    );
+    app.use(UI_MOUNT_PATH, createHrUiRouter(opts));
+    server = app.listen(0);
+    await new Promise((r) => server.once('listening', r));
+    base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+  });
+
+  after(() => {
+    server.close();
+  });
+
+  it('shows a fixed sentence and a code, never the Odoo error text; logs the original', async () => {
+    logged.length = 0;
+    for (const path of [
+      `${TEAMS_MOUNT_PATH}/_data/birthdays`,
+      `${TEAMS_MOUNT_PATH}/_data/absences`,
+      `${UI_MOUNT_PATH}/birthdays`,
+      `${UI_MOUNT_PATH}/absences`,
+    ]) {
+      const res = await fetch(`${base}${path}`);
+      assert.equal(res.status, 200, path);
+      const body = await res.text();
+      assert.match(body, /Odoo HR konnte nicht gelesen werden/, path);
+      assert.match(body, /odoo_read_failed/, path);
+      assert.doesNotMatch(body, /acme-prod|AccessError|uid 42|does not exist/, `${path}: Odoo text reached the page`);
+    }
+    const lines = logged.map((args) => args.map(String).join(' '));
+    assert.equal(lines.length, 4);
+    assert.ok(lines.every((l) => l.includes('odoo_read_failed') && l.includes(ODOO_TEXT)));
   });
 });

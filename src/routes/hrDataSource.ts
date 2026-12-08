@@ -4,9 +4,9 @@
  * shape the templates render so the route handlers don't care whether
  * the data is real or mocked.
  *
- * Errors are caught by the route handler — a transient Odoo outage
- * surfaces as a "(Odoo nicht erreichbar)" banner instead of breaking
- * the Tab.
+ * Errors are caught by the route handler — an Odoo outage surfaces as a
+ * fixed banner with the code `odoo_read_failed` instead of breaking the
+ * Tab.
  */
 
 export interface Birthday {
@@ -19,7 +19,6 @@ export interface Birthday {
 export interface Absence {
   readonly name: string;
   readonly department: string;
-  readonly type: 'vacation' | 'sick' | 'training' | 'parental' | 'remote';
   /** ISO date `YYYY-MM-DD` inclusive. */
   readonly fromDate: string;
   /** ISO date `YYYY-MM-DD` inclusive. */
@@ -93,7 +92,6 @@ export async function fetchBirthdays(
 interface OdooLeaveRow {
   id: number;
   employee_id: [number, string] | false;
-  holiday_status_id: [number, string] | false;
   date_from: string | false;
   date_to: string | false;
   state: string;
@@ -123,10 +121,11 @@ export async function fetchAbsences(
       ],
     ],
     kwargs: {
+      // No `holiday_status_id`: the leave type (sick leave is health data,
+      // Art. 9 GDPR) is never read, so no page can show it.
       fields: [
         'id',
         'employee_id',
-        'holiday_status_id',
         'date_from',
         'date_to',
         'state',
@@ -144,15 +143,11 @@ export async function fetchAbsences(
       if (typeof r.date_from !== 'string' || typeof r.date_to !== 'string') {
         return null;
       }
-      const typeName = Array.isArray(r.holiday_status_id)
-        ? (r.holiday_status_id[1] ?? '')
-        : '';
       return {
         name: r.employee_id[1] ?? '—',
         department: Array.isArray(r.department_id)
           ? (r.department_id[1] ?? '—')
           : '—',
-        type: mapLeaveType(typeName),
         // Odoo returns datetime ('YYYY-MM-DD HH:MM:SS') — strip the time
         // since the Tab template renders date-only.
         fromDate: r.date_from.slice(0, 10),
@@ -165,17 +160,6 @@ export async function fetchAbsences(
     .filter((a): a is Absence => a !== null);
 }
 
-function mapLeaveType(odooTypeName: string): Absence['type'] {
-  const n = odooTypeName.toLowerCase();
-  if (n.includes('krank') || n.includes('sick')) return 'sick';
-  if (n.includes('schul') || n.includes('train') || n.includes('weiterbild'))
-    return 'training';
-  if (n.includes('eltern') || n.includes('parent') || n.includes('mutter'))
-    return 'parental';
-  if (n.includes('home') || n.includes('remote') || n.includes('mobile'))
-    return 'remote';
-  return 'vacation';
-}
 
 /* ---------- Helpers shared by the route templates ------------------- */
 
@@ -224,34 +208,4 @@ export function formatGermanDayMonth(iso: string): string {
 export function formatDuration(days: number): string {
   const n = Number.isInteger(days) ? String(days) : days.toFixed(1).replace('.', ',');
   return days === 1 ? '1 Tag' : `${n} Tage`;
-}
-
-export function absenceTypeLabel(type: Absence['type']): string {
-  switch (type) {
-    case 'vacation':
-      return 'Urlaub';
-    case 'sick':
-      return 'Krank';
-    case 'training':
-      return 'Fortbildung';
-    case 'parental':
-      return 'Elternzeit';
-    case 'remote':
-      return 'Remote';
-  }
-}
-
-export function absenceTypeBadgeClasses(type: Absence['type']): string {
-  switch (type) {
-    case 'vacation':
-      return 'bg-emerald-100 text-emerald-700';
-    case 'sick':
-      return 'bg-rose-100 text-rose-700';
-    case 'training':
-      return 'bg-indigo-100 text-indigo-700';
-    case 'parental':
-      return 'bg-violet-100 text-violet-700';
-    case 'remote':
-      return 'bg-sky-100 text-sky-700';
-  }
 }

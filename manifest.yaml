@@ -115,8 +115,8 @@ permissions:
   # surface lives below this prefix: `<prefix>/<page>` is a data-free shell
   # (auth 'public'), `<prefix>/_data/<page>` serves the page only for a
   # kernel-verified Teams SSO token of a tenant member (auth 'teams-sso').
-  # Served only once the operator grants it. Every tenant member can read it,
-  # so the Teams absences view omits the leave type (sick leave = health data).
+  # Served only once the operator grants it. Every tenant member can read it.
+  # No absences page carries the leave type (sick leave = health data).
   public_paths:
     - "/p/agent-odoo-hr/teams"
 
