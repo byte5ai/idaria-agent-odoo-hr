@@ -8,7 +8,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { LocalSubAgentTool, NativeToolSpec, PluginContext } from '@idaria/plugin-api';
+import type {
+  LocalSubAgentTool,
+  NativeToolSpec,
+  PluginContext,
+  ToolPIIField,
+  ToolRegistrationOptions,
+} from '@idaria/plugin-api';
 
 import { registerToolkitTools } from '../src/registerTools.js';
 import { HR_TOOL_DOCS, HR_TOOL_NAMES, HR_TOOL_RENAME } from '../src/toolDocs.js';
@@ -18,14 +24,15 @@ const manifest = readFileSync(join(process.cwd(), 'manifest.yaml'), 'utf8');
 interface Registered {
   readonly spec: NativeToolSpec;
   readonly handler: (input: unknown) => Promise<string>;
+  readonly options: ToolRegistrationOptions | undefined;
 }
 
 function fakeCtx(): { ctx: PluginContext; registered: Registered[] } {
   const registered: Registered[] = [];
   const ctx = {
     tools: {
-      register(spec: NativeToolSpec, handler: Registered['handler']) {
-        const entry = { spec, handler };
+      register(spec: NativeToolSpec, handler: Registered['handler'], options?: ToolRegistrationOptions) {
+        const entry = { spec, handler, options };
         registered.push(entry);
         return () => {
           registered.splice(registered.indexOf(entry), 1);
@@ -44,7 +51,19 @@ const graphTool: LocalSubAgentTool = {
   },
   handle: async () => 'graph-result',
 };
+/**
+ * The PII declaration `@idaria/integration-odoo` puts on the HR
+ * `odoo_execute` tool: the person label of each many2one, keyed by its id.
+ * Mirrors `PII_FIELDS_BY_SCOPE.hr` in integration-odoo's `odooToolkit.ts`.
+ */
+const HR_PII_FIELDS: readonly ToolPIIField[] = ['employee_id', 'user_id', 'manager_id'].map((field) => ({
+  path: `[].${field}[1]`,
+  idPath: `[].${field}[0]`,
+  type: 'PERSON' as const,
+}));
+
 const executeTool: LocalSubAgentTool = {
+  piiFields: [...HR_PII_FIELDS],
   spec: {
     name: 'odoo_execute',
     description: 'Run a read-only call.',
@@ -71,6 +90,24 @@ describe('registerToolkitTools', () => {
     assert.equal(await registered[1]!.handler({}), 'exec-result');
     dispose();
     assert.equal(registered.length, 0);
+  });
+
+  it("hands each tool's piiFields to the kernel, so the Privacy Shield masks them", () => {
+    const { ctx, registered } = fakeCtx();
+    const tools = [graphTool, executeTool];
+    registerToolkitTools(ctx, tools, { rename: HR_TOOL_RENAME });
+    assert.equal(registered.length, tools.length);
+    registered.forEach((entry, i) => {
+      assert.deepEqual(
+        entry.options?.piiFields,
+        tools[i]!.piiFields,
+        `${entry.spec.name}: the toolkit's PII declaration did not reach ctx.tools.register`,
+      );
+    });
+    const execute = registered.find((r) => r.spec.name === HR_TOOL_NAMES.execute)!;
+    assert.deepEqual(execute.options?.piiFields, HR_PII_FIELDS);
+    const graph = registered.find((r) => r.spec.name === HR_TOOL_NAMES.graph)!;
+    assert.equal(graph.options?.piiFields, undefined, 'a tool without a declaration gets none');
   });
 
   it('refuses a toolkit tool without an instance-unique name and unregisters the rest', () => {
