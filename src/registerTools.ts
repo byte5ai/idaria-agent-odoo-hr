@@ -6,7 +6,7 @@ import type {
 
 /**
  * Tool-runtime contract (spec 2042 §5.10, ADR-0014): a capability plugin
- * registers each tool with the kernel via `ctx.tools.register(spec, handler)`.
+ * registers each tool with the kernel via `ctx.tools.register`.
  * The kernel offers the tools to the agents the operator granted this plugin
  * to; the calling agent decides when to use them. This plugin has no persona,
  * no system prompt and no model loop of its own.
@@ -18,6 +18,12 @@ import type {
  * toolkit uses the same two names. Each tool is therefore registered under a
  * scope-prefixed name (`rename`), and references to the old names inside a
  * description are rewritten to match.
+ *
+ * Each tool's `piiFields` go with its registration (spec 2042 §5.10): the
+ * toolkit declares the person label of the many2one fields of an
+ * `odoo_execute` result, and the Privacy Shield masks a declared field even
+ * where its classifier or an operator's non-personal entry would let it
+ * through.
  */
 
 export interface RegisterToolkitOptions {
@@ -71,10 +77,14 @@ export function registerToolkitTools(
         },
       };
       disposers.push(
-        ctx.tools.register(spec, async (input) => {
-          const result = await tool.handle(input);
-          return typeof result === 'string' ? result : result.output;
-        }),
+        ctx.tools.register(
+          spec,
+          async (input) => {
+            const result = await tool.handle(input);
+            return typeof result === 'string' ? result : result.output;
+          },
+          tool.piiFields !== undefined ? { piiFields: tool.piiFields } : undefined,
+        ),
       );
     }
   } catch (err) {

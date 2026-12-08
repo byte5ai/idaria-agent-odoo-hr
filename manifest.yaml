@@ -14,7 +14,7 @@ identity:
   kind: "tool"
   domain: "odoo.hr"
   name: "Odoo HR Tools"
-  version: "0.5.1"
+  version: "0.5.2"
   description:
     en: "Read-only Odoo HR tools: employees, departments, leave, contracts (no salaries), plus birthday and absence dashboards for the browser and Microsoft Teams tabs."
     de: "Lesende Odoo-HR-Tools: Mitarbeiter, Abteilungen, Urlaub, Verträge (ohne Gehälter), dazu Geburtstags- und Abwesenheits-Dashboards für Browser und Microsoft-Teams-Tabs."

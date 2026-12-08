@@ -1,13 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
+
+### Privacy Shield gets the toolkit's PII declaration (#14)
+
+- Every toolkit tool is registered with its `piiFields` (`ctx.tools.register(spec, handler, { piiFields })`, spec 2042 §5.10). `odoo_hr_execute` thereby declares the person label of `employee_id`, `user_id` and `manager_id`; the Privacy Shield masks a declared column whatever its classifier or an operator's non-personal entry says (ADR 0091).
+- `odoo_hr_query_graph` carries no declaration from the toolkit; nothing changes for it.
 
 ### Build against the SDK packages from npm (ADR 0405)
 
 - `@idaria/plugin-api` (`1.121.0`) and `@idaria/plugin-ui-helpers` (`0.2.0`) are exact devDependencies from npm; the `file:../odoo-bot/...` links and the `tsconfig` `paths` into a core checkout are gone, so the repo builds, tests and packs on its own.
 - `compat.core` is now `>=1.121.0 <2.0`: the lower bound equals the plugin-api devDependency, and `npm run package` fails when they drift apart (ADR 0405 §8). The ZIP's `package.json` carries no `devDependencies` (ADR 0405 §7).
 - `@idaria/orchestrator` and `@idaria/verifier` are no longer peer dependencies (no source file imports them; ADR 0405 decision 2), and `@idaria/verifier` is no longer a dev dependency. The `query_graph` tool still comes from `@idaria/integration-odoo` through the `odoo.agentToolkit.hr` service.
-- No version bump in this change. **Rollout:** the next release of this plugin installs only on idaria core v0.276.0 or newer (the first release with plugin-api 1.121.0). idaria.byte5.net runs v0.267, so publish to the Hub only after its next deploy / with the orchestrator's go.
+- **Rollout:** this release installs only on idaria core v0.276.0 or newer (the first release with plugin-api 1.121.0).
 
 ## 0.5.1
 
