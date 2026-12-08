@@ -4,9 +4,9 @@
  * shape the templates render so the route handlers don't care whether
  * the data is real or mocked.
  *
- * Errors are caught by the route handler — a transient Odoo outage
- * surfaces as a "(Odoo nicht erreichbar)" banner instead of breaking
- * the Tab.
+ * Errors are caught by the route handler — an Odoo outage surfaces as a
+ * fixed banner with the code `odoo_read_failed` instead of breaking the
+ * Tab.
  */
 
 export interface Birthday {

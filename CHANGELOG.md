@@ -11,6 +11,10 @@
 
 - The absences pages read no leave type from Odoo (`holiday_status_id` is no longer requested) and show none, in the browser view as in the Teams tab. Sick leave is health data (Art. 9 GDPR); both surfaces render the same allowlist row: person, department, from–to, duration.
 
+### Pages report an Odoo failure as a code
+
+- When Odoo cannot be read, the birthdays and absences pages show a fixed sentence and the code `odoo_read_failed`; the Odoo error goes to the plugin log under the same code (as ADR 0406 asks of channel plugins).
+
 ### Build against the SDK packages from npm (ADR 0405)
 
 - `@idaria/plugin-api` (`1.121.0`) and `@idaria/plugin-ui-helpers` (`0.2.0`) are exact devDependencies from npm; the `file:../odoo-bot/...` links and the `tsconfig` `paths` into a core checkout are gone, so the repo builds, tests and packs on its own.

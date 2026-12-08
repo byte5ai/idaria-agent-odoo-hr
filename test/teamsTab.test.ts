@@ -197,3 +197,56 @@ describe('manifest', () => {
     assert.match(manifest, /^ {2}core: ">=1\.121\.0 <2\.0"$/m);
   });
 });
+
+describe('Odoo failure on a page', () => {
+  const ODOO_TEXT = 'database "acme-prod" does not exist; AccessError: hr.leave for uid 42';
+  const logged: unknown[][] = [];
+  let server: Server;
+  let base: string;
+
+  before(async () => {
+    const failing: OdooExecutor = {
+      async execute() {
+        throw new Error(ODOO_TEXT);
+      },
+    };
+    const opts = { odooClient: failing, log: (...args: unknown[]) => void logged.push(args) };
+    const app = express();
+    app.use(
+      TEAMS_MOUNT_PATH + TEAMS_TAB_DATA_SEGMENT,
+      (req, _res, next) => {
+        (req as { teamsSsoUser?: unknown }).teamsSsoUser = { oid: 'o', tenantId: 't', appId: 'a' };
+        next();
+      },
+      createHrTeamsDataRouter(opts),
+    );
+    app.use(UI_MOUNT_PATH, createHrUiRouter(opts));
+    server = app.listen(0);
+    await new Promise((r) => server.once('listening', r));
+    base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+  });
+
+  after(() => {
+    server.close();
+  });
+
+  it('shows a fixed sentence and a code, never the Odoo error text; logs the original', async () => {
+    logged.length = 0;
+    for (const path of [
+      `${TEAMS_MOUNT_PATH}/_data/birthdays`,
+      `${TEAMS_MOUNT_PATH}/_data/absences`,
+      `${UI_MOUNT_PATH}/birthdays`,
+      `${UI_MOUNT_PATH}/absences`,
+    ]) {
+      const res = await fetch(`${base}${path}`);
+      assert.equal(res.status, 200, path);
+      const body = await res.text();
+      assert.match(body, /Odoo HR konnte nicht gelesen werden/, path);
+      assert.match(body, /odoo_read_failed/, path);
+      assert.doesNotMatch(body, /acme-prod|AccessError|uid 42|does not exist/, `${path}: Odoo text reached the page`);
+    }
+    const lines = logged.map((args) => args.map(String).join(' '));
+    assert.equal(lines.length, 4);
+    assert.ok(lines.every((l) => l.includes('odoo_read_failed') && l.includes(ODOO_TEXT)));
+  });
+});

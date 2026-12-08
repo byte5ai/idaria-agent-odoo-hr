@@ -89,12 +89,12 @@ function birthdaysHandler(opts: HrUiRouterOptions) {
   const log = opts.log ?? ((m: unknown) => console.log(m));
   return renderRoute(async () => {
       let items: readonly Birthday[] = [];
-      let fetchError: string | null = null;
+      let fetchFailed = false;
       try {
         items = await fetchBirthdays(opts.odooClient);
       } catch (err) {
-        fetchError = err instanceof Error ? err.message : String(err);
-        log('[agent-odoo-hr] birthdays fetch failed:', fetchError);
+        fetchFailed = true;
+        logFetchFailure(log, 'birthdays', err);
       }
       const now = new Date();
       const today = items.filter((b) => isToday(b.dateOfBirth, now));
@@ -117,7 +117,7 @@ function birthdaysHandler(opts: HrUiRouterOptions) {
               </p>
             </header>
 
-            ${fetchError ? errorBanner(fetchError) : ''}
+            ${fetchFailed ? errorBanner() : ''}
 
             <section>
               <h2 class="text-sm uppercase tracking-wider text-slate-500 mb-2">
@@ -203,12 +203,12 @@ function absencesHandler(opts: HrUiRouterOptions) {
   const log = opts.log ?? ((m: unknown) => console.log(m));
   return renderRoute(async () => {
     let rows: readonly AbsenceRow[] = [];
-    let fetchError: string | null = null;
+    let fetchFailed = false;
     try {
       rows = (await fetchAbsences(opts.odooClient)).map(absenceRow);
     } catch (err) {
-      fetchError = err instanceof Error ? err.message : String(err);
-      log('[agent-odoo-hr] absences fetch failed:', fetchError);
+      fetchFailed = true;
+      logFetchFailure(log, 'absences', err);
     }
     const now = new Date();
     const todayIso = now.toISOString().slice(0, 10);
@@ -233,7 +233,7 @@ function absencesHandler(opts: HrUiRouterOptions) {
             </p>
           </header>
 
-          ${fetchError ? errorBanner(fetchError) : ''}
+          ${fetchFailed ? errorBanner() : ''}
 
           <section>
             <h2 class="text-sm uppercase tracking-wider text-slate-500 mb-2">
@@ -335,7 +335,24 @@ function duration(a: AbsenceRow): HtmlFragment | '' {
   `;
 }
 
-function errorBanner(message: string): HtmlFragment {
+/**
+ * ADR 0406 applied to the pages: a failed Odoo read shows a stable code and a
+ * fixed sentence; the original error goes to the plugin log under the same
+ * code. Odoo's text never reaches the page.
+ */
+export const FETCH_FAILED_CODE = 'odoo_read_failed';
+
+function logFetchFailure(
+  log: (...args: unknown[]) => void,
+  page: 'birthdays' | 'absences',
+  err: unknown,
+): void {
+  const name = err instanceof Error ? err.name : typeof err;
+  const message = err instanceof Error ? err.message : String(err);
+  log(`[agent-odoo-hr] ${page} fetch failed (${FETCH_FAILED_CODE}): ${name}: ${message}`);
+}
+
+function errorBanner(): HtmlFragment {
   return html`
     <div
       class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
@@ -343,7 +360,9 @@ function errorBanner(message: string): HtmlFragment {
       <strong class="block text-sm font-semibold mb-1">
         Odoo HR konnte nicht gelesen werden
       </strong>
-      <code class="block break-all text-rose-900/80">${message}</code>
+      <p class="text-rose-900/80">
+        Code <code>${FETCH_FAILED_CODE}</code>. Die Ursache steht im Server-Log.
+      </p>
       <p class="mt-2 text-rose-700/80">
         Das Tab versucht die Abfrage in 60 s erneut.
       </p>
