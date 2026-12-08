@@ -1,6 +1,6 @@
 {
   "name": "@idaria/agent-odoo-hr",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -33,7 +33,7 @@
     "@types/node": "^25.6.0",
     "@types/express": "^5.0.6",
     "express": "^5.1.0",
-    "@idaria/plugin-api": "1.121.0",
+    "@idaria/plugin-api": "1.135.0",
     "@idaria/plugin-ui-helpers": "0.2.0"
   },
   "engines": {

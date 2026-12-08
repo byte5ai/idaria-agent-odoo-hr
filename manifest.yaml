@@ -14,7 +14,7 @@ identity:
   kind: "tool"
   domain: "odoo.hr"
   name: "Odoo HR Tools"
-  version: "0.5.2"
+  version: "0.6.0"
   description:
     en: "Read-only Odoo HR tools: employees, departments, leave, contracts (no salaries), plus birthday and absence dashboards for the browser and Microsoft Teams tabs."
     de: "Lesende Odoo-HR-Tools: Mitarbeiter, Abteilungen, Urlaub, Verträge (ohne Gehälter), dazu Geburtstags- und Abwesenheits-Dashboards für Browser und Microsoft-Teams-Tabs."
@@ -28,11 +28,14 @@ identity:
 
 compat:
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8).
-  # (Before: >=1.78.0 — kind `tool`, `agent_templates` and
+  # 1.135.0 is the first core that enforces access scopes at routes AND tools
+  # and publishes ctx.accessScopes (ADR 0424 §11). Every page and tool of this
+  # plugin sits behind a scope, so it does not run on an older core.
+  # (Before: >=1.121.0; >=1.78.0 — kind `tool`, `agent_templates` and
   # `capabilities[].side_effects` do not load on older cores (spec 2042 §5.10);
   # it also covered `auth: 'teams-sso'` (plugin-api 1.51.0, idaria#1620), which
   # the Teams tabs need.)
-  core: ">=1.121.0 <2.0"
+  core: ">=1.135.0 <2.0"
   node: ">=20"
 
 depends_on:
@@ -93,7 +96,7 @@ playbook:
     dashboards for browser and Teams tabs.
   combines_with:
     - agent: "@idaria/agent-odoo-accounting"
-      why: "For personnel-cost questions: accounting has the numbers, HR the assignment to employee and department."
+      why: "For personnel-cost questions: accounting has the numbers, HR the assignment to employee and department. Call accounting first: once an HR result is in the turn, only HR tools run in it."
   not_for:
     - "Accounting topics (invoices, payments)"
     - "Writing operations; the tools are strictly read-only"
@@ -114,11 +117,40 @@ permissions:
   # Teams tabs (idaria#1620). Teams sends no idaria session cookie, so the tab
   # surface lives below this prefix: `<prefix>/<page>` is a data-free shell
   # (auth 'public'), `<prefix>/_data/<page>` serves the page only for a
-  # kernel-verified Teams SSO token of a tenant member (auth 'teams-sso').
-  # Served only once the operator grants it. Every tenant member can read it.
-  # No absences page carries the leave type (sick leave = health data).
+  # kernel-verified Teams SSO token of a tenant member who holds the page's
+  # access scope (auth 'teams-sso' + scope). Served only once the operator
+  # grants it. No absences page carries the leave type (sick leave = health
+  # data).
   public_paths:
     - "/p/agent-odoo-hr/teams"
+  # ADR 0424. The operator binds each scope to people and groups on the plugin
+  # page; administrators hold every scope. A scope nobody is bound to admits
+  # administrators only. The tools share one scope: after an HR result the
+  # kernel admits only tools of the same scope in that turn. `hr.records`
+  # reaches more than both page scopes together (leave types, applicants):
+  # bind it narrowly.
+  access_scopes:
+    - id: "hr.birthdays"
+      label:
+        en: "Birthdays"
+        de: "Geburtstage"
+      reason:
+        en: "Opens the birthday page in the browser and as a Teams tab: name, department and birthday (day and month) of employees whose birthday is today or in the next four weeks."
+        de: "Öffnet die Geburtstagsseite im Browser und als Teams-Tab: Name, Abteilung und Geburtstag (Tag und Monat) der Mitarbeitenden, die heute oder in den nächsten vier Wochen Geburtstag haben."
+    - id: "hr.absences"
+      label:
+        en: "Absences"
+        de: "Abwesenheiten"
+      reason:
+        en: "Opens the absence page in the browser and as a Teams tab: who is absent today or in the next 60 days, with department, dates, duration and substitute. The leave type is never shown."
+        de: "Öffnet die Abwesenheitsseite im Browser und als Teams-Tab: wer heute oder in den nächsten 60 Tagen abwesend ist, mit Abteilung, Zeitraum, Dauer und Vertretung. Die Abwesenheitsart wird nie angezeigt."
+    - id: "hr.records"
+      label:
+        en: "HR queries by agents"
+        de: "Personalabfragen durch Agenten"
+      reason:
+        en: "Lets agents answer with the HR tools: employees, departments, positions, leave including its type (such as sick leave), allocations, attendance, contracts without wages and applicants, so more than both pages show. In a conversation everyone present must hold it; in a routine, trigger or workflow, the person who set it up."
+        de: "Erlaubt Agenten Antworten mit den HR-Tools: Mitarbeitende, Abteilungen, Stellen, Abwesenheiten mit Art (etwa Krankheit), Urlaubsansprüche, Anwesenheit, Verträge ohne Gehalt und Bewerbungen, also mehr als beide Seiten zeigen. In einem Gespräch müssen alle Anwesenden ihn halten, in einer Routine, einem Trigger oder Workflow die Person, die sie eingerichtet hat."
 
 integrations: []
 
@@ -162,6 +194,10 @@ agent_templates:
       - Ask the graph tool first for names and structure, the execute tool for
         numbers, status and time. Aggregate first: counts and groupings, not
         a dump of the whole staff.
+      - Fetch data from other sources (accounting, web) before the HR tools:
+        once an HR result is in the turn, only HR tools run in it. If the
+        HR tools are refused, say that the HR data is not available in this
+        conversation; do not name who lacks access.
       - Resolve relative dates ("today", "last month") and state the resolved
         date in the answer; quote the data's currency of state briefly
         ("as of 2026-04-18, 15:30"). Default to active employees. With several
@@ -212,6 +248,10 @@ agent_templates:
       - Frag für Namen und Struktur zuerst das Graph-Tool, für Zahlen, Status
         und Zeiträume das Execute-Tool. Aggregiere zuerst: Zählungen und
         Gruppierungen statt eines Abzugs der ganzen Belegschaft.
+      - Hol Daten aus anderen Quellen (Buchhaltung, Web) vor den HR-Tools:
+        Sobald ein HR-Ergebnis im Turn ist, laufen darin nur noch HR-Tools.
+        Werden die HR-Tools abgelehnt, sag, dass die HR-Daten in diesem
+        Gespräch nicht verfügbar sind, ohne zu nennen, wem der Zugriff fehlt.
       - Löse relative Datumsangaben („heute“, „letzten Monat“) auf und nenne
         das aufgelöste Datum in der Antwort; gib den Datenstand knapp an
         („Stand 2026-04-18, 15:30 Uhr“). Standard sind aktive Mitarbeiter.

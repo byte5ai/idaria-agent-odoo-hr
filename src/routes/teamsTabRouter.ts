@@ -7,10 +7,11 @@
  *   <mountPath>/_data<path>     the HR page,     auth:'teams-sso'
  *
  * The kernel serves both only while the operator grants the manifest's
- * permissions.public_paths entry `/p/agent-odoo-hr/teams`. The data mount
- * opens for a verified Microsoft Teams SSO token of a tenant member and for
- * nothing else — an idaria session cookie does not open it. The shell never
- * touches data.
+ * permissions.public_paths entry `/p/agent-odoo-hr/teams`. Each data page is
+ * its own `teams-sso` route with its own access scope (ADR 0424): it opens
+ * for a verified Microsoft Teams SSO token of a tenant member who holds the
+ * page's scope, and for nothing else — an idaria session cookie does not open
+ * it. The shell never touches data.
  */
 
 import { Router } from 'express';
@@ -24,6 +25,13 @@ const TEAMS_JS_URL =
 const TEAMS_JS_INTEGRITY =
   'sha384-brW9AazbKR2dYw2DucGgWCCcmrm2oBFV4HQidyuyZRI/TnAkmOOnTARSTdps3Hwt';
 
+/** What the tab shows a caller without the page's access scope (403). Names
+ *  no scope and no group, like the kernel's refusal. */
+export const NO_ACCESS_TEXT = {
+  de: 'Kein Zugriff – bitte die Freigabe beim Administrator anfragen.',
+  en: 'No access – please ask your administrator for access.',
+} as const;
+
 /** How long the shell waits for `app.initialize()` before giving up. */
 const TEAMS_INIT_TIMEOUT_MS = 8000;
 
@@ -35,21 +43,26 @@ export interface TeamsTabPage {
   readonly title: string;
 }
 
-export interface TeamsTabRouterOptions {
+export interface TeamsTabShellOptions {
   /** Absolute mount of the shell router, e.g. `/p/agent-odoo-hr/teams`. */
   readonly mountPath: string;
   /** Data mount below mountPath, e.g. `/_data`. */
   readonly dataSegment: string;
   readonly pages: readonly TeamsTabPage[];
-  /** ONE router serving every page path. The kernel dispatches a granted
-   *  path to a single route entry, so several routers on one prefix would
-   *  serve only the first. */
-  readonly dataRouter: Router;
 }
 
 function shellScript(dataUrl: string): string {
   return `
     (function () {
+      var german = /^de(?:-|$)/i.test(navigator.language || '');
+      var refusalText = function (code) {
+        if (code === 403) {
+          return german
+            ? ${JSON.stringify(NO_ACCESS_TEXT.de)}
+            : ${JSON.stringify(NO_ACCESS_TEXT.en)};
+        }
+        return (german ? 'Die Seite konnte nicht geladen werden (' : 'The page could not be loaded (') + code + ').';
+      };
       var status = document.getElementById('idaria-status');
       var show = function (message) { if (status) status.textContent = message; };
       var sdk = new Promise(function (resolve, reject) {
@@ -80,7 +93,7 @@ function shellScript(dataUrl: string): string {
           cache: 'no-store',
         });
       }).then(function (res) {
-        if (!res.ok) throw new Error('Not authorised (' + res.status + ').');
+        if (!res.ok) throw new Error(refusalText(res.status));
         return res.text();
       }).then(function (page) {
         document.open();
@@ -95,8 +108,8 @@ function shellScript(dataUrl: string): string {
 
 /**
  * Fail-closed guard: the data router answers only when the kernel verified a
- * Teams SSO token and set `req.teamsSsoUser`. Protects older cores that do
- * not know `auth: 'teams-sso'`.
+ * Teams SSO token and set `req.teamsSsoUser`. A second, local check beside the
+ * kernel's `auth: 'teams-sso'`, like the scope guard beside the route scope.
  */
 export function requireTeamsSsoUser(
   req: Request,
@@ -110,10 +123,9 @@ export function requireTeamsSsoUser(
   next();
 }
 
-export function createTeamsTabRouters(opts: TeamsTabRouterOptions): {
-  shell: Router;
-  data: Router;
-} {
+/** The data-free shell for every page, mounted at `mountPath` with
+ *  `auth: 'public'`. Each page fetches `<mountPath><dataSegment><path>`. */
+export function createTeamsTabShell(opts: TeamsTabShellOptions): Router {
   const shell = Router();
   for (const page of opts.pages) {
     const dataUrl = opts.mountPath + opts.dataSegment + page.path;
@@ -132,9 +144,14 @@ export function createTeamsTabRouters(opts: TeamsTabRouterOptions): {
       ),
     );
   }
+  return shell;
+}
 
+/** A data page for the Teams tab: answers only behind a kernel-verified
+ *  Teams SSO token ({@link requireTeamsSsoUser}). */
+export function teamsSsoOnly(page: Router): Router {
   const data = Router();
   data.use(requireTeamsSsoUser);
-  data.use(opts.dataRouter);
-  return { shell, data };
+  data.use(page);
+  return data;
 }
