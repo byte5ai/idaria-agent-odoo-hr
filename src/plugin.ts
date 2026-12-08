@@ -50,7 +50,7 @@ const PAGES = [
     path: '/absences',
     title: 'Odoo-HR — Abwesenheiten',
     description:
-      'Live aus Odoo HR (hr.leave): heute weg + nächste 60 Tage geplant, im Teams-Tab ohne Abwesenheitsart. Auto-Refresh 60 s.',
+      'Live aus Odoo HR (hr.leave): heute weg + nächste 60 Tage geplant, ohne Abwesenheitsart. Auto-Refresh 60 s.',
     order: 20,
   },
 ] as const;
@@ -79,10 +79,10 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   // odoo). Route handlers catch fetch failures and render an inline banner.
   //
   // Two surfaces (idaria#1620):
-  //   /p/agent-odoo-hr/<page>              browser, operator session, full view
+  //   /p/agent-odoo-hr/<page>              browser, operator session
   //   /p/agent-odoo-hr/teams/<page>        data-free Teams shell, public
-  //   /p/agent-odoo-hr/teams/_data/<page>  Teams SSO (any tenant member);
-  //                                        absences WITHOUT the leave type
+  //   /p/agent-odoo-hr/teams/_data/<page>  Teams SSO (any tenant member)
+  // Absences carry no leave type on any surface; it is not read from Odoo.
   const odooClient = ctx.services.get<OdooExecutor>(ODOO_CLIENT_SERVICE);
   if (!odooClient) {
     throw new Error(

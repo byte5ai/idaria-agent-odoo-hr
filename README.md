@@ -46,14 +46,14 @@ kind `tool` and `agent_templates` alone would need >= 1.78.0).
 
 | Path | Auth | Serves |
 |------|------|--------|
-| `/p/agent-odoo-hr/{birthdays,absences}` | `session` | browser view (full) |
+| `/p/agent-odoo-hr/{birthdays,absences}` | `session` | browser view |
 | `/p/agent-odoo-hr/teams/{birthdays,absences}` | `public` | data-free shell: Teams SSO token → loads the data page |
 | `/p/agent-odoo-hr/teams/_data/{birthdays,absences}` | `teams-sso` | Teams view (any tenant member) |
 
 The Teams prefix is declared in `permissions.public_paths` and is only served
 after the operator grants it (requires idaria core with plugin-api >= 1.51.0,
-byte5ai/idaria#1620). Because every tenant member can open a Teams tab, the
-Teams absences view **omits the leave type** (sick leave is health data).
+byte5ai/idaria#1620). No absences page shows the leave type (sick leave is
+health data): the plugin does not read it from Odoo.
 
 ## Build, typecheck
 

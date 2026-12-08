@@ -25,10 +25,14 @@ function isoDay(offsetDays: number): string {
 }
 
 /** Fake Odoo: one sick leave running today, one sick leave next week. */
-function fakeOdoo(calls: string[]): OdooExecutor {
+/** The only hr.leave fields the absences pages may request. */
+const LEAVE_FIELDS = ['id', 'employee_id', 'date_from', 'date_to', 'state', 'department_id', 'number_of_days'];
+
+function fakeOdoo(calls: string[], leaveFields: unknown[] = []): OdooExecutor {
   return {
     async execute(req) {
       calls.push(req.model);
+      if (req.model === 'hr.leave') leaveFields.push(req.kwargs['fields']);
       if (req.model === 'hr.leave') {
         return [
           {
@@ -63,7 +67,7 @@ function fakeOdoo(calls: string[]): OdooExecutor {
   };
 }
 
-/** Every leave-type label and badge class the browser view can render. */
+/** Every leave-type label and badge class an absences page could carry. */
 const LEAVE_TYPE_MARKERS = [
   /krank/i,
   /sick/i,
@@ -77,11 +81,12 @@ const LEAVE_TYPE_MARKERS = [
 
 describe('Teams tab surface', () => {
   const calls: string[] = [];
+  const leaveFields: unknown[] = [];
   let server: Server;
   let base: string;
 
   before(async () => {
-    const opts = { odooClient: fakeOdoo(calls), log: () => {} };
+    const opts = { odooClient: fakeOdoo(calls, leaveFields), log: () => {} };
     const teams = createTeamsTabRouters({
       mountPath: TEAMS_MOUNT_PATH,
       dataSegment: TEAMS_TAB_DATA_SEGMENT,
@@ -159,12 +164,21 @@ describe('Teams tab surface', () => {
     for (const marker of LEAVE_TYPE_MARKERS) assert.doesNotMatch(body, marker);
   });
 
-  it('control: the session-gated browser view still shows the leave type', async () => {
+  it('the browser view carries no leave type either', async () => {
     const res = await fetch(`${base}${UI_MOUNT_PATH}/absences`);
     assert.equal(res.status, 200);
     const body = await res.text();
-    assert.match(body, /Krank/);
-    assert.match(body, /bg-rose-100/);
+    assert.match(body, /Erika Mustermann/);
+    assert.ok(!body.includes(LEAVE_TYPE_NAME));
+    for (const marker of LEAVE_TYPE_MARKERS) assert.doesNotMatch(body, marker);
+  });
+
+  it('reads only the allowlisted hr.leave fields (no leave type, no free text)', async () => {
+    leaveFields.length = 0;
+    await (await fetch(`${base}${UI_MOUNT_PATH}/absences`)).text();
+    await (await fetch(`${base}${TEAMS_MOUNT_PATH}/_data/absences`, { headers: { 'x-test-sso': '1' } })).text();
+    assert.equal(leaveFields.length, 2, 'precondition: both absences queries ran');
+    for (const requested of leaveFields) assert.deepEqual(requested, LEAVE_FIELDS);
   });
 });
 

@@ -3,8 +3,6 @@ import { html, htmlDoc, renderRoute, safe } from '@idaria/plugin-ui-helpers';
 import type { HtmlFragment } from '@idaria/plugin-ui-helpers';
 
 import {
-  absenceTypeBadgeClasses,
-  absenceTypeLabel,
   daysUntilBirthday,
   fetchAbsences,
   fetchBirthdays,
@@ -44,25 +42,21 @@ export interface HrUiRouterOptions {
 export function createHrUiRouter(opts: HrUiRouterOptions): Router {
   const router = Router();
   router.get('/birthdays', birthdaysHandler(opts));
-  router.get('/absences', absencesHandler(opts, fullAbsenceRow));
+  router.get('/absences', absencesHandler(opts));
   return router;
 }
 
 /**
  * The Teams-tab data pages (mounted under `/p/agent-odoo-hr/teams/_data`,
- * `auth: 'teams-sso'`). Every member of the tenant can open a Teams tab, so
- * this view is deliberately narrower than the session-gated browser view:
- *
- * - birthdays: unchanged;
- * - absences: WITHOUT the leave type. Sick leave is health data (Art. 9
- *   GDPR); the Teams rows are built through `teamsAbsenceRow`, an
- *   allowlist projection that never reads `Absence.type`, so neither the
- *   label nor the colour-coded badge class nor any attribute carries it.
+ * `auth: 'teams-sso'`): the same pages as the browser view. Absences carry
+ * no leave type on either surface. Sick leave is health data (Art. 9 GDPR):
+ * `fetchAbsences` does not read it from Odoo, and every row passes
+ * `absenceRow`, an allowlist projection.
  */
 export function createHrTeamsDataRouter(opts: HrUiRouterOptions): Router {
   const router = Router();
   router.get('/birthdays', birthdaysHandler(opts));
-  router.get('/absences', absencesHandler(opts, teamsAbsenceRow));
+  router.get('/absences', absencesHandler(opts));
   return router;
 }
 
@@ -74,24 +68,13 @@ export interface AbsenceRow {
   readonly toDate: string;
   readonly substitute?: string;
   readonly durationDays?: number;
-  /** Leave-type badge. Only the session-gated browser view sets it. */
-  readonly badge?: { readonly label: string; readonly classes: string };
-}
-
-/** Browser view (operator session): full row including the leave type. */
-export function fullAbsenceRow(a: Absence): AbsenceRow {
-  return {
-    ...teamsAbsenceRow(a),
-    badge: { label: absenceTypeLabel(a.type), classes: absenceTypeBadgeClasses(a.type) },
-  };
 }
 
 /**
- * Teams view: allowlist projection — person, department, from–to, duration,
- * substitute. Never touches `a.type`; new Absence fields stay out unless
- * added here on purpose.
+ * Allowlist projection — person, department, from–to, duration, substitute.
+ * New Absence fields stay out unless added here on purpose.
  */
-export function teamsAbsenceRow(a: Absence): AbsenceRow {
+export function absenceRow(a: Absence): AbsenceRow {
   return {
     name: a.name,
     department: a.department,
@@ -216,16 +199,13 @@ function birthdaysHandler(opts: HrUiRouterOptions) {
     });
 }
 
-function absencesHandler(
-  opts: HrUiRouterOptions,
-  toRow: (a: Absence) => AbsenceRow,
-) {
+function absencesHandler(opts: HrUiRouterOptions) {
   const log = opts.log ?? ((m: unknown) => console.log(m));
   return renderRoute(async () => {
     let rows: readonly AbsenceRow[] = [];
     let fetchError: string | null = null;
     try {
-      rows = (await fetchAbsences(opts.odooClient)).map(toRow);
+      rows = (await fetchAbsences(opts.odooClient)).map(absenceRow);
     } catch (err) {
       fetchError = err instanceof Error ? err.message : String(err);
       log('[agent-odoo-hr] absences fetch failed:', fetchError);
@@ -287,8 +267,7 @@ function absencesHandler(
                               : ''}
                           </div>
                           <div class="text-right shrink-0">
-                            ${badge(a)}
-                            <div class="text-xs font-mono text-slate-500 mt-2">
+                            <div class="text-xs font-mono text-slate-500">
                               bis ${formatGermanDate(a.toDate)}
                             </div>
                             ${duration(a)}
@@ -324,8 +303,7 @@ function absencesHandler(
                             </div>
                           </div>
                           <div class="text-right">
-                            ${badge(a)}
-                            <div class="text-xs font-mono text-slate-500 mt-2">
+                            <div class="text-xs font-mono text-slate-500">
                               ${formatGermanDate(a.fromDate)} –
                               ${formatGermanDate(a.toDate)}
                             </div>
@@ -347,16 +325,6 @@ function absencesHandler(
   });
 }
 
-function badge(a: AbsenceRow): HtmlFragment | '' {
-  if (!a.badge) return '';
-  return html`
-    <span
-      class="inline-block text-[10px] uppercase tracking-wider rounded px-2 py-0.5 ${a.badge.classes}"
-    >
-      ${a.badge.label}
-    </span>
-  `;
-}
 
 function duration(a: AbsenceRow): HtmlFragment | '' {
   if (typeof a.durationDays !== 'number') return '';

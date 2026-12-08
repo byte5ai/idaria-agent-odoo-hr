@@ -7,6 +7,10 @@
 - Every toolkit tool is registered with its `piiFields` (`ctx.tools.register(spec, handler, { piiFields })`, spec 2042 §5.10). `odoo_hr_execute` thereby declares the person label of `employee_id`, `user_id` and `manager_id`; the Privacy Shield masks a declared column whatever its classifier or an operator's non-personal entry says (ADR 0091).
 - `odoo_hr_query_graph` carries no declaration from the toolkit; nothing changes for it.
 
+### Absences pages without the leave type
+
+- The absences pages read no leave type from Odoo (`holiday_status_id` is no longer requested) and show none, in the browser view as in the Teams tab. Sick leave is health data (Art. 9 GDPR); both surfaces render the same allowlist row: person, department, from–to, duration.
+
 ### Build against the SDK packages from npm (ADR 0405)
 
 - `@idaria/plugin-api` (`1.121.0`) and `@idaria/plugin-ui-helpers` (`0.2.0`) are exact devDependencies from npm; the `file:../odoo-bot/...` links and the `tsconfig` `paths` into a core checkout are gone, so the repo builds, tests and packs on its own.
