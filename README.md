@@ -56,14 +56,23 @@ scope before the plugin's code runs.
 | `hr.absences` | Absences / Abwesenheiten | absence page, browser and Teams tab |
 | `hr.records` | HR queries by agents / Personalabfragen durch Agenten | `odoo_hr_query_graph`, `odoo_hr_execute` |
 
+`hr.records` reaches more than both page scopes together: leave types (such
+as sick leave), allocations, attendance, contracts and applicants. Bind it
+more narrowly than the pages.
+
 A scoped tool runs only when everyone its answer reaches holds the scope (in a
 routine, trigger, workflow or API key call: the person who set it up), and
 its result keeps the scope wherever it goes later. Both tools share one scope
 because, once a turn holds an HR result, the kernel admits only tools of the
 same scope in that turn.
 
+**Rollout.** Installs on idaria core v0.302.0 or newer. Right after the
+update every page and tool admits administrators only, in the Teams tab too,
+until the operator binds the scopes on the plugin page. Bind them straight
+after updating.
+
 The plugin activates only on a core that publishes `ctx.accessScopes`; on any
-other core it registers nothing, so HR data is never served unchecked.
+other core it registers nothing: this plugin never serves its HR data unchecked.
 
 ## UI routes and Teams tabs
 

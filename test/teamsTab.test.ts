@@ -18,6 +18,7 @@ import { createHrPageRouter, type HrUiRouterOptions } from '../src/routes/hrUiRo
 import type { OdooExecutor } from '../src/routes/hrDataSource.js';
 import { scopedRouter } from '../src/routes/scopedRouter.js';
 import {
+  NO_ACCESS_TEXT,
   TEAMS_TAB_DATA_SEGMENT,
   createTeamsTabShell,
   teamsSsoOnly,
@@ -56,9 +57,13 @@ function mountPages(app: Express, opts: HrUiRouterOptions): void {
     app.use(
       TEAMS_DATA_PATH + p.path,
       standInKernel,
-      teamsSsoOnly(scopedRouter(p.scope, createHrPageRouter(p.routeId, opts))),
+      teamsSsoOnly(scopedRouter(p.scope, createHrPageRouter(p.routeId, opts), opts.log ?? (() => {}))),
     );
-    app.use(UI_MOUNT_PATH + p.path, standInKernel, scopedRouter(p.scope, createHrPageRouter(p.routeId, opts)));
+    app.use(
+      UI_MOUNT_PATH + p.path,
+      standInKernel,
+      scopedRouter(p.scope, createHrPageRouter(p.routeId, opts), opts.log ?? (() => {})),
+    );
   }
 }
 
@@ -129,13 +134,14 @@ const LEAVE_TYPE_MARKERS = [
 ];
 
 describe('Teams tab surface', () => {
+  const guardLog: string[] = [];
   const calls: string[] = [];
   const leaveFields: unknown[] = [];
   let server: Server;
   let base: string;
 
   before(async () => {
-    const opts = { odooClient: fakeOdoo(calls, leaveFields), log: () => {} };
+    const opts = { odooClient: fakeOdoo(calls, leaveFields), log: (...args: unknown[]) => void guardLog.push(args.map(String).join(' ')) };
     const shell = createTeamsTabShell({
       mountPath: TEAMS_MOUNT_PATH,
       dataSegment: TEAMS_TAB_DATA_SEGMENT,
@@ -165,6 +171,9 @@ describe('Teams tab surface', () => {
       assert.equal(calls.length, before, 'shell must not query Odoo');
       assert.doesNotMatch(body, /Erika|Max Beispiel|Engineering/);
       assert.match(body, /sha384-brW9AazbKR2dYw2DucGgWCCcmrm2oBFV4HQidyuyZRI\/TnAkmOOnTARSTdps3Hwt/);
+      // A 403 reads as a request for access, in German or English; no scope named.
+      assert.ok(body.includes(NO_ACCESS_TEXT.de) && body.includes(NO_ACCESS_TEXT.en), 'shell carries the no-access text');
+      assert.doesNotMatch(body, /hr\.(birthdays|absences|records)/);
       assert.ok(body.includes(`"${TEAMS_MOUNT_PATH}/_data${page}"`), 'shell fetches its data path');
     }
   });
@@ -179,7 +188,8 @@ describe('Teams tab surface', () => {
     }
   });
 
-  it('refuses every page when the kernel stated no caller (fail closed)', async () => {
+  it('refuses every page when the kernel stated no caller (fail closed) and logs route and reason, not the caller', async () => {
+    guardLog.length = 0;
     for (const path of [
       `${TEAMS_DATA_PATH}/birthdays`,
       `${TEAMS_DATA_PATH}/absences`,
@@ -194,6 +204,8 @@ describe('Teams tab surface', () => {
       assert.doesNotMatch(JSON.stringify(body), /hr\./, `${path}: the refusal names a scope`);
       assert.equal(calls.length, before, `${path}: Odoo read without the scope`);
     }
+    assert.equal(guardLog.length, 4);
+    assert.ok(guardLog.every((l) => /refused \/p\/agent-odoo-hr\/.+ \(access\.scope_required\): scope=hr\.\w+ reason=no_caller/.test(l)), guardLog.join('\n'));
   });
 
   it('serves each page only to a caller who holds its own scope', async () => {
@@ -294,15 +306,15 @@ describe('Odoo failure on a page', () => {
     server.close();
   });
 
-  it('shows a fixed sentence and a code, never the Odoo error text; logs the original', async () => {
+  it('shows a fixed sentence and a code, never the Odoo error text; logs code and error name only', async () => {
     logged.length = 0;
-    for (const path of [
-      `${TEAMS_MOUNT_PATH}/_data/birthdays`,
-      `${TEAMS_MOUNT_PATH}/_data/absences`,
-      `${UI_MOUNT_PATH}/birthdays`,
-      `${UI_MOUNT_PATH}/absences`,
-    ]) {
-      const res = await fetch(`${base}${path}`, { headers: SSO });
+    for (const [path, headers] of [
+      [`${TEAMS_MOUNT_PATH}/_data/birthdays`, SSO],
+      [`${TEAMS_MOUNT_PATH}/_data/absences`, SSO],
+      [`${UI_MOUNT_PATH}/birthdays`, SESSION],
+      [`${UI_MOUNT_PATH}/absences`, SESSION],
+    ] as const) {
+      const res = await fetch(`${base}${path}`, { headers });
       assert.equal(res.status, 200, path);
       const body = await res.text();
       assert.match(body, /Odoo HR konnte nicht gelesen werden/, path);
@@ -311,6 +323,7 @@ describe('Odoo failure on a page', () => {
     }
     const lines = logged.map((args) => args.map(String).join(' '));
     assert.equal(lines.length, 4);
-    assert.ok(lines.every((l) => l.includes('odoo_read_failed') && l.includes(ODOO_TEXT)));
+    assert.ok(lines.every((l) => l.includes('odoo_read_failed') && l.endsWith(': Error')), lines.join('\n'));
+    assert.ok(lines.every((l) => !l.includes(ODOO_TEXT) && !/acme-prod|uid 42/.test(l)), 'the Odoo message stays out of the log');
   });
 });

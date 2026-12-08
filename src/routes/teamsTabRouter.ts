@@ -25,6 +25,13 @@ const TEAMS_JS_URL =
 const TEAMS_JS_INTEGRITY =
   'sha384-brW9AazbKR2dYw2DucGgWCCcmrm2oBFV4HQidyuyZRI/TnAkmOOnTARSTdps3Hwt';
 
+/** What the tab shows a caller without the page's access scope (403). Names
+ *  no scope and no group, like the kernel's refusal. */
+export const NO_ACCESS_TEXT = {
+  de: 'Kein Zugriff – bitte die Freigabe beim Administrator anfragen.',
+  en: 'No access – please ask your administrator for access.',
+} as const;
+
 /** How long the shell waits for `app.initialize()` before giving up. */
 const TEAMS_INIT_TIMEOUT_MS = 8000;
 
@@ -47,6 +54,15 @@ export interface TeamsTabShellOptions {
 function shellScript(dataUrl: string): string {
   return `
     (function () {
+      var german = /^de(?:-|$)/i.test(navigator.language || '');
+      var refusalText = function (code) {
+        if (code === 403) {
+          return german
+            ? ${JSON.stringify(NO_ACCESS_TEXT.de)}
+            : ${JSON.stringify(NO_ACCESS_TEXT.en)};
+        }
+        return (german ? 'Die Seite konnte nicht geladen werden (' : 'The page could not be loaded (') + code + ').';
+      };
       var status = document.getElementById('idaria-status');
       var show = function (message) { if (status) status.textContent = message; };
       var sdk = new Promise(function (resolve, reject) {
@@ -77,7 +93,7 @@ function shellScript(dataUrl: string): string {
           cache: 'no-store',
         });
       }).then(function (res) {
-        if (!res.ok) throw new Error('Not authorised (' + res.status + ').');
+        if (!res.ok) throw new Error(refusalText(res.status));
         return res.text();
       }).then(function (page) {
         document.open();
@@ -92,8 +108,8 @@ function shellScript(dataUrl: string): string {
 
 /**
  * Fail-closed guard: the data router answers only when the kernel verified a
- * Teams SSO token and set `req.teamsSsoUser`. Protects older cores that do
- * not know `auth: 'teams-sso'`.
+ * Teams SSO token and set `req.teamsSsoUser`. A second, local check beside the
+ * kernel's `auth: 'teams-sso'`, like the scope guard beside the route scope.
  */
 export function requireTeamsSsoUser(
   req: Request,

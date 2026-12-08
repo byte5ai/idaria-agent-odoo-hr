@@ -143,6 +143,9 @@ describe('activate() and access scopes', () => {
   it('registers every data page and tool with its scope, the shell without one', async () => {
     const f = fakeCtx(true);
     const handle = await activate(f.ctx);
+    // Data routes first, the public shell last: the shell never exists
+    // without the scoped data routes behind it.
+    assert.equal(f.routes.at(-1)?.prefix, TEAMS_MOUNT_PATH);
     const byPrefix = Object.fromEntries(f.routes.map((r) => [r.prefix, r.options]));
     assert.deepEqual(byPrefix, {
       [`${UI_MOUNT_PATH}/birthdays`]: { auth: 'session', scope: 'hr.birthdays' },

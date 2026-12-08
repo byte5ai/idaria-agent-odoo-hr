@@ -126,7 +126,9 @@ permissions:
   # ADR 0424. The operator binds each scope to people and groups on the plugin
   # page; administrators hold every scope. A scope nobody is bound to admits
   # administrators only. The tools share one scope: after an HR result the
-  # kernel admits only tools of the same scope in that turn.
+  # kernel admits only tools of the same scope in that turn. `hr.records`
+  # reaches more than both page scopes together (leave types, applicants):
+  # bind it narrowly.
   access_scopes:
     - id: "hr.birthdays"
       label:
@@ -147,8 +149,8 @@ permissions:
         en: "HR queries by agents"
         de: "Personalabfragen durch Agenten"
       reason:
-        en: "Lets agents answer with the HR tools: employees, departments, positions, leave including its type (such as sick leave), allocations, attendance, contracts without wages and applicants. In a conversation everyone present must hold it."
-        de: "Erlaubt Agenten Antworten mit den HR-Tools: Mitarbeitende, Abteilungen, Stellen, Abwesenheiten mit Art (etwa Krankheit), Urlaubsansprüche, Anwesenheit, Verträge ohne Gehalt und Bewerbungen. In einem Gespräch müssen alle Anwesenden ihn halten."
+        en: "Lets agents answer with the HR tools: employees, departments, positions, leave including its type (such as sick leave), allocations, attendance, contracts without wages and applicants, so more than both pages show. In a conversation everyone present must hold it; in a routine, trigger or workflow, the person who set it up."
+        de: "Erlaubt Agenten Antworten mit den HR-Tools: Mitarbeitende, Abteilungen, Stellen, Abwesenheiten mit Art (etwa Krankheit), Urlaubsansprüche, Anwesenheit, Verträge ohne Gehalt und Bewerbungen, also mehr als beide Seiten zeigen. In einem Gespräch müssen alle Anwesenden ihn halten, in einer Routine, einem Trigger oder Workflow die Person, die sie eingerichtet hat."
 
 integrations: []
 

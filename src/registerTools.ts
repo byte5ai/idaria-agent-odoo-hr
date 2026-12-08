@@ -4,6 +4,8 @@ import type {
   PluginContext,
 } from '@idaria/plugin-api';
 
+import type { HrAccessScope } from './accessScopes.js';
+
 /**
  * Tool-runtime contract (spec 2042 §5.10, ADR-0014): a capability plugin
  * registers each tool with the kernel via `ctx.tools.register`.
@@ -37,7 +39,7 @@ export interface RegisterToolkitOptions {
   /** Text appended to a description, keyed by the NEW tool name. */
   readonly docs?: Readonly<Record<string, string>>;
   /** Access scope every tool is registered with; declared in the manifest. */
-  readonly accessScope: string;
+  readonly accessScope: HrAccessScope;
 }
 
 function renameInText(text: string, rename: Readonly<Record<string, string>>): string {

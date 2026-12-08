@@ -13,14 +13,15 @@ export const HR_TOOL_RENAME: Readonly<Record<string, string>> = {
   odoo_execute: HR_TOOL_NAMES.execute,
 };
 
+/** Both tools run behind the access scope `hr.records` (ADR 0424). */
+const HR_ACCESS_NOTE =
+  'Access: this tool runs only when everyone the answer reaches may see HR data; otherwise the call is refused. Once an HR result is in the turn, only HR tools run in it: fetch data from other tools (accounting, web) first.';
+
 /**
  * Tool knowledge that used to live in the playbook and runtime-note skills
  * (prompt_partial), now appended to the tool descriptions the calling agent
  * sees (spec 2042 §5.10). Persona and tone ship as agent templates instead.
  */
-/** Both tools run behind the access scope `hr.records` (ADR 0424). */
-const HR_ACCESS_NOTE =
-  'Access: this tool runs only when everyone the answer reaches may see HR data; otherwise the call is refused. Once an HR result is in the turn, only HR tools run in it: fetch data from other tools (accounting, web) first.';
 
 export const HR_TOOL_DOCS: Readonly<Record<string, string>> = {
   [HR_TOOL_NAMES.graph]: [

@@ -46,9 +46,14 @@ export type HrPageId = 'birthdays' | 'absences';
  * 500 — the page degrades gracefully when the integration is misconfigured
  * or Odoo is reachable-but-slow.
  */
+const PAGE_HANDLERS: Readonly<Record<HrPageId, (opts: HrUiRouterOptions) => ReturnType<typeof birthdaysHandler>>> = {
+  birthdays: birthdaysHandler,
+  absences: absencesHandler,
+};
+
 export function createHrPageRouter(page: HrPageId, opts: HrUiRouterOptions): Router {
   const router = Router();
-  router.get('/', page === 'birthdays' ? birthdaysHandler(opts) : absencesHandler(opts));
+  router.get('/', PAGE_HANDLERS[page](opts));
   return router;
 }
 
@@ -339,9 +344,9 @@ function logFetchFailure(
   page: 'birthdays' | 'absences',
   err: unknown,
 ): void {
+  // Code and error name only: an Odoo message can quote record data.
   const name = err instanceof Error ? err.name : typeof err;
-  const message = err instanceof Error ? err.message : String(err);
-  log(`[agent-odoo-hr] ${page} fetch failed (${FETCH_FAILED_CODE}): ${name}: ${message}`);
+  log(`[agent-odoo-hr] ${page} fetch failed (${FETCH_FAILED_CODE}): ${name}`);
 }
 
 function errorBanner(): HtmlFragment {

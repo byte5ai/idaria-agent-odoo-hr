@@ -17,7 +17,7 @@
  * `accessScopes.ts`): the operator binds it to people and groups, the kernel
  * checks it. A kernel that does not enforce scopes publishes no
  * `ctx.accessScopes`; then the plugin registers nothing and its activation
- * fails, so HR data is never served unchecked.
+ * fails: this plugin never serves its HR data unchecked.
  *
  * Requires @idaria/integration-odoo >= 0.8.0 (publishes odoo.agentToolkit.*).
  */
@@ -131,14 +131,14 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
       disposers.push(
         ctx.routes.register(
           UI_MOUNT_PATH + p.path,
-          scopedRouter(p.scope, createHrPageRouter(p.routeId, routerOpts)),
+          scopedRouter(p.scope, createHrPageRouter(p.routeId, routerOpts), routerOpts.log),
           { auth: 'session', scope: p.scope },
         ),
       );
       disposers.push(
         ctx.routes.register(
           TEAMS_DATA_PATH + p.path,
-          teamsSsoOnly(scopedRouter(p.scope, createHrPageRouter(p.routeId, routerOpts))),
+          teamsSsoOnly(scopedRouter(p.scope, createHrPageRouter(p.routeId, routerOpts), routerOpts.log)),
           { auth: 'teams-sso', scope: p.scope },
         ),
       );
