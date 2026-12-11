@@ -2,9 +2,9 @@ schema_version: "1"
 
 # ===========================================================================
 # Odoo HR — capability plugin of kind `tool` (spec 2042 §5.10, ADR-0014). It
-# owns no credentials: it rides on @idaria/integration-odoo and registers that
+# owns no secrets: it rides on @idaria/integration-odoo and registers that
 # integration's scope-locked `hr` toolkit via ctx.tools.register, plus the HR
-# dashboards. No persona and no model loop of its own; the former persona
+# dashboards. No personality and no model loop of its own; the former personality
 # ships as the agent templates below. The id keeps its historical `agent-`
 # prefix because installed instances reference it.
 # ===========================================================================
@@ -73,7 +73,7 @@ setup:
 # does to Odoo. Both tools are read-only: the integration's toolkit allows only
 # search, search_read, read, search_count, read_group and fields_get.
 #
-# The tool names carry the scope. Inside the old sub-agent they were
+# The tool names carry the scope. Inside the old helper they were
 # `query_graph` and `odoo_execute`; as native tools they are instance-wide and
 # the accounting plugin has the same two, hence `odoo_hr_*`.
 capabilities:
@@ -118,12 +118,12 @@ permissions:
   # surface lives below this prefix: `<prefix>/<page>` is a data-free shell
   # (auth 'public'), `<prefix>/_data/<page>` serves the page only for a
   # kernel-verified Teams SSO token of a tenant member who holds the page's
-  # access scope (auth 'teams-sso' + scope). Served only once the operator
+  # access scope (auth 'teams-sso' + scope). Served only once the administrator
   # grants it. No absences page carries the leave type (sick leave = health
   # data).
   public_paths:
     - "/p/agent-odoo-hr/teams"
-  # ADR 0424. The operator binds each scope to people and groups on the plugin
+  # ADR 0424. The administrator binds each scope to people and groups on the plugin
   # page; administrators hold every scope. A scope nobody is bound to admits
   # administrators only. The tools share one scope: after an HR result the
   # kernel admits only tools of the same scope in that turn. `hr.records`
@@ -149,8 +149,8 @@ permissions:
         en: "HR queries by agents"
         de: "Personalabfragen durch Agenten"
       reason:
-        en: "Lets agents answer with the HR tools: employees, departments, positions, leave including its type (such as sick leave), allocations, attendance, contracts without wages and applicants, so more than both pages show. In a conversation everyone present must hold it; in a routine, trigger or workflow, the person who set it up."
-        de: "Erlaubt Agenten Antworten mit den HR-Tools: Mitarbeitende, Abteilungen, Stellen, Abwesenheiten mit Art (etwa Krankheit), Urlaubsansprüche, Anwesenheit, Verträge ohne Gehalt und Bewerbungen, also mehr als beide Seiten zeigen. In einem Gespräch müssen alle Anwesenden ihn halten, in einer Routine, einem Trigger oder Workflow die Person, die sie eingerichtet hat."
+        en: "Lets agents answer with the HR tools: employees, departments, positions, leave including its type (such as sick leave), allocations, attendance, contracts without wages and applicants, so more than both pages show. In a chat everyone present must hold it; in a routine, trigger or workflow, the person who set it up."
+        de: "Erlaubt Agenten Antworten mit den HR-Tools: Mitarbeitende, Abteilungen, Stellen, Abwesenheiten mit Art (etwa Krankheit), Urlaubsansprüche, Anwesenheit, Verträge ohne Gehalt und Bewerbungen, also mehr als beide Seiten zeigen. In einem Chat müssen alle Anwesenden ihn halten, in einer Routine, einem Trigger oder Workflow die Person, die sie eingerichtet hat."
 
 integrations: []
 
@@ -159,8 +159,8 @@ ui:
   commands: []
   dashboard_cards: []
 
-# Inactive presets (spec 2042 §5.10): the former persona of this package. An
-# operator turns a template into an agent in the Agent Builder and grants the
+# Inactive presets (spec 2042 §5.10): the former personality of this package. An
+# administrator turns a template into an agent in the Agent Builder and grants the
 # suggested capabilities there; installing this plugin creates no agent and
 # grants nothing. One template per language.
 agent_templates:
@@ -197,7 +197,7 @@ agent_templates:
       - Fetch data from other sources (accounting, web) before the HR tools:
         once an HR result is in the turn, only HR tools run in it. If the
         HR tools are refused, say that the HR data is not available in this
-        conversation; do not name who lacks access.
+        chat; do not name who lacks access.
       - Resolve relative dates ("today", "last month") and state the resolved
         date in the answer; quote the data's currency of state briefly
         ("as of 2026-04-18, 15:30"). Default to active employees. With several
@@ -251,7 +251,7 @@ agent_templates:
       - Hol Daten aus anderen Quellen (Buchhaltung, Web) vor den HR-Tools:
         Sobald ein HR-Ergebnis im Turn ist, laufen darin nur noch HR-Tools.
         Werden die HR-Tools abgelehnt, sag, dass die HR-Daten in diesem
-        Gespräch nicht verfügbar sind, ohne zu nennen, wem der Zugriff fehlt.
+        Chat nicht verfügbar sind, ohne zu nennen, wem der Zugriff fehlt.
       - Löse relative Datumsangaben („heute“, „letzten Monat“) auf und nenne
         das aufgelöste Datum in der Antwort; gib den Datenstand knapp an
         („Stand 2026-04-18, 15:30 Uhr“). Standard sind aktive Mitarbeiter.

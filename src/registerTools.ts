@@ -9,13 +9,13 @@ import type { HrAccessScope } from './accessScopes.js';
 /**
  * Tool-runtime contract (spec 2042 §5.10, ADR-0014): a capability plugin
  * registers each tool with the kernel via `ctx.tools.register`.
- * The kernel offers the tools to the agents the operator granted this plugin
- * to; the calling agent decides when to use them. This plugin has no persona,
+ * The kernel offers the tools to the agents the administrator granted this plugin
+ * to; the calling agent decides when to use them. This plugin has no personality,
  * no system prompt and no model loop of its own.
  *
  * The tools are built by `@idaria/integration-odoo` and published as the
  * `odoo.agentToolkit.hr` service (a scope-locked `LocalSubAgentTool[]`).
- * Inside the old sub-agent the tool names `query_graph` and `odoo_execute`
+ * Inside the old helper the tool names `query_graph` and `odoo_execute`
  * were private; as native tools they are instance-wide, and the accounting
  * toolkit uses the same two names. Each tool is therefore registered under a
  * scope-prefixed name (`rename`), and references to the old names inside a
@@ -24,7 +24,7 @@ import type { HrAccessScope } from './accessScopes.js';
  * Each tool's `piiFields` go with its registration (spec 2042 §5.10): the
  * toolkit declares the person label of the many2one fields of an
  * `odoo_execute` result, and the Privacy Shield masks a declared field even
- * where its classifier or an operator's non-personal entry would let it
+ * where its classifier or an administrator's non-personal entry would let it
  * through.
  *
  * Every tool is registered with the plugin's access scope `hr.records`

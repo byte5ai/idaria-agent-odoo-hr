@@ -1,6 +1,6 @@
 /**
  * Capability-plugin contract (spec 2042 §5.10): tools go through
- * ctx.tools.register under instance-unique names, the manifest has no persona
+ * ctx.tools.register under instance-unique names, the manifest has no personality
  * surface, every registered tool has a side_effects entry.
  */
 import { describe, it } from 'node:test';
@@ -142,7 +142,7 @@ describe('registerToolkitTools', () => {
 });
 
 describe('manifest as a capability plugin', () => {
-  it('is kind tool, has no persona surface and ships en + de templates', () => {
+  it('is kind tool, has no personality surface and ships en + de templates', () => {
     assert.match(manifest, /^ {2}kind: "tool"$/m);
     assert.doesNotMatch(manifest, /prompt_partial|^\s*persona:|system_prompt|^llm:/m);
     assert.doesNotMatch(manifest, /^ {2}memory:/m);
