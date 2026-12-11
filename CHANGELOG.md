@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Kernel code names (core 2.x)
+
+- Breaking (0.7.0): follows the kernel's glossary code names (byte5ai/idaria#2978). `compat.core` is `>=2.0.0 <3.0`, so this version installs only on idaria core 2.x; a 1.x kernel refuses it. Builds against `@idaria/plugin-api` 2.0.0 and `@idaria/plugin-ui-helpers` 0.2.2 (exact devDependencies). The toolkit type `LocalSubAgentTool` is `LocalHelperTool`. Tools, pages, access scopes and behaviour are unchanged.
+
 ### Texts use the glossary words
 
 - README, manifest texts (comments, the `hr.records` scope reason, both agent templates), code comments and two activation errors follow the binding glossary of 2026-12-08 (`docs/terminology.md` in byte5ai/idaria): administrator instead of operator, chat instead of conversation / Gespräch, kernel instead of core, personality instead of persona, helper instead of sub-agent, secrets instead of credentials. The packaging script names the idaria Hub. Prose only: identifiers, manifest keys and `compat.core` are unchanged, and so are earlier entries of this changelog.

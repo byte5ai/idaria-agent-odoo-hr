@@ -22,7 +22,7 @@
  * Requires @idaria/integration-odoo >= 0.8.0 (publishes odoo.agentToolkit.*).
  */
 
-import type { LocalSubAgentTool, PluginContext } from '@idaria/plugin-api';
+import type { LocalHelperTool, PluginContext } from '@idaria/plugin-api';
 
 import { HR_ACCESS_SCOPES } from './accessScopes.js';
 import { registerToolkitTools } from './registerTools.js';
@@ -70,7 +70,7 @@ export const PAGES = [
 
 /** Structural shim for the service value published by integration-odoo. */
 interface OdooAgentToolkit {
-  readonly tools: LocalSubAgentTool[];
+  readonly tools: LocalHelperTool[];
 }
 
 export interface HrHandle {

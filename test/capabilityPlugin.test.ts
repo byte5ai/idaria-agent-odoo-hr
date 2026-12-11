@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type {
-  LocalSubAgentTool,
+  LocalHelperTool,
   NativeToolSpec,
   PluginContext,
   ToolPIIField,
@@ -44,7 +44,7 @@ function fakeCtx(): { ctx: PluginContext; registered: Registered[] } {
   return { ctx, registered };
 }
 
-const graphTool: LocalSubAgentTool = {
+const graphTool: LocalHelperTool = {
   spec: {
     name: 'query_graph',
     description: 'Lookup. Use this BEFORE `odoo_execute` for master data.',
@@ -63,7 +63,7 @@ const HR_PII_FIELDS: readonly ToolPIIField[] = ['employee_id', 'user_id', 'manag
   type: 'PERSON' as const,
 }));
 
-const executeTool: LocalSubAgentTool = {
+const executeTool: LocalHelperTool = {
   piiFields: [...HR_PII_FIELDS],
   spec: {
     name: 'odoo_execute',
@@ -132,7 +132,7 @@ describe('registerToolkitTools', () => {
 
   it('refuses a toolkit tool without an instance-unique name and unregisters the rest', () => {
     const { ctx, registered } = fakeCtx();
-    const stray: LocalSubAgentTool = { ...executeTool, spec: { ...executeTool.spec, name: 'other_tool' } };
+    const stray: LocalHelperTool = { ...executeTool, spec: { ...executeTool.spec, name: 'other_tool' } };
     assert.throws(
       () => registerToolkitTools(ctx, [graphTool, stray], { rename: HR_TOOL_RENAME, accessScope: HR_ACCESS_SCOPES.records }),
       /other_tool/,

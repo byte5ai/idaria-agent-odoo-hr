@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { parseAccessScopesDeclaration } from '@idaria/plugin-api';
 import type {
   AccessScopesAccessor,
-  LocalSubAgentTool,
+  LocalHelperTool,
   PluginContext,
   RouteRegisterOptions,
   ToolRegistrationOptions,
@@ -71,7 +71,7 @@ interface ToolCall {
   readonly options: ToolRegistrationOptions | undefined;
 }
 
-const tool = (name: string): LocalSubAgentTool => ({
+const tool = (name: string): LocalHelperTool => ({
   spec: { name, description: name, input_schema: { type: 'object', properties: {}, required: [] } },
   handle: async () => 'ok',
 });

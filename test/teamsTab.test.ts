@@ -273,12 +273,12 @@ describe('manifest', () => {
     assert.ok(paths.includes(`- "${TEAMS_MOUNT_PATH}"`), `public_paths must list ${TEAMS_MOUNT_PATH}`);
   });
 
-  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 1.135.0 is
-  // the first core that enforces access scopes at routes and tools and
-  // publishes ctx.accessScopes (ADR 0424 §11), above 1.78.0 (capability
-  // plugins) and 1.51.0 (auth: teams-sso).
-  it('requires a core that enforces access scopes (>= 1.135.0)', () => {
-    assert.match(manifest, /^ {2}core: ">=1\.135\.0 <2\.0"$/m);
+  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 2.0.0 is
+  // the first core with the glossary code names (byte5ai/idaria#2978). Access
+  // scopes at routes and tools and ctx.accessScopes (ADR 0424 §11) exist since
+  // 1.135.0.
+  it('requires a core of the 2.x line (>= 2.0.0)', () => {
+    assert.match(manifest, /^ {2}core: ">=2\.0\.0 <3\.0"$/m);
   });
 });
 

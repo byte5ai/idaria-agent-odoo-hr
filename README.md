@@ -39,8 +39,8 @@ Tools (both `side_effects: read`):
 The old names were private to the helper. As native tools they are
 instance-wide and the accounting plugin has the same two, so each scope has its
 own prefix. The plugin also serves the HR dashboards below. Needs an idaria
-kernel with plugin-api >= 1.135.0, the SDK version the build uses (ADR 0405 §8)
-and the first kernel that enforces access scopes at routes and tools.
+kernel with plugin-api >= 2.0.0 (the 2.x line), the SDK version the build uses
+(ADR 0405 §8); access scopes at routes and tools are enforced since 1.135.0.
 
 ## Access scopes
 
