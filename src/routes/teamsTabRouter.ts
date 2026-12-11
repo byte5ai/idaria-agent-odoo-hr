@@ -1,12 +1,12 @@
 /**
- * Teams-tab surface for the HR pages (byte5ai/idaria#1620). Mirrors the core
+ * Teams-tab surface for the HR pages (byte5ai/idaria#1620). Mirrors the kernel
  * codegen's `routes/teamsTabRouter.ts` (middleware/src/plugins/builder/
  * codegenUiRoute.ts → renderTeamsTabFile):
  *
  *   <mountPath><path>           data-free shell, auth:'public'
  *   <mountPath>/_data<path>     the HR page,     auth:'teams-sso'
  *
- * The kernel serves both only while the operator grants the manifest's
+ * The kernel serves both only while the administrator grants the manifest's
  * permissions.public_paths entry `/p/agent-odoo-hr/teams`. Each data page is
  * its own `teams-sso` route with its own access scope (ADR 0424): it opens
  * for a verified Microsoft Teams SSO token of a tenant member who holds the

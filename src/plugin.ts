@@ -6,7 +6,7 @@
  * in @idaria/integration-odoo and published as the `odoo.agentToolkit.hr`
  * service. This plugin registers each of its tools via `ctx.tools.register`
  * (`registerTools.ts`) under an instance-unique name and returns `{ close }`.
- * It has no persona, no system prompt and no sub-agent: the former persona
+ * It has no personality, no system prompt and no helper: the former personality
  * ships as agent templates in manifest.yaml, the tool knowledge is in the
  * tool descriptions (`toolDocs.ts`).
  *
@@ -14,7 +14,7 @@
  * absences) — HR-specific UI, not shared agent plumbing.
  *
  * Every page and every tool sits behind an access scope (ADR 0424,
- * `accessScopes.ts`): the operator binds it to people and groups, the kernel
+ * `accessScopes.ts`): the administrator binds it to people and groups, the kernel
  * checks it. A kernel that does not enforce scopes publishes no
  * `ctx.accessScopes`; then the plugin registers nothing and its activation
  * fails: this plugin never serves its HR data unchecked.
@@ -40,7 +40,7 @@ import {
 const AGENT_TOOLKIT_SERVICE = 'odoo.agentToolkit.hr';
 const ODOO_CLIENT_SERVICE = 'odoo.client';
 
-/** Browser mount (operator session). */
+/** Browser mount (administrator session). */
 export const UI_MOUNT_PATH = '/p/agent-odoo-hr';
 /** Teams-tab mount — must equal the manifest's permissions.public_paths entry. */
 export const TEAMS_MOUNT_PATH = UI_MOUNT_PATH + TEAMS_TAB_SEGMENT;
@@ -83,7 +83,7 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   const toolkit = ctx.services.get<OdooAgentToolkit>(AGENT_TOOLKIT_SERVICE);
   if (!toolkit) {
     throw new Error(
-      `agent-odoo-hr: required service '${AGENT_TOOLKIT_SERVICE}' not published — @idaria/integration-odoo (>= 0.8.0) must be active before this agent (declared in depends_on).`,
+      `agent-odoo-hr: required service '${AGENT_TOOLKIT_SERVICE}' not published — @idaria/integration-odoo (>= 0.8.0) must be active before this plugin (declared in depends_on).`,
     );
   }
 
@@ -93,21 +93,21 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   //
   // Two surfaces (idaria#1620), one route and one access scope per page
   // (ADR 0424):
-  //   /p/agent-odoo-hr/<page>              browser, operator session + scope
+  //   /p/agent-odoo-hr/<page>              browser, administrator session + scope
   //   /p/agent-odoo-hr/teams/<page>        data-free Teams shell, public
   //   /p/agent-odoo-hr/teams/_data/<page>  Teams SSO + scope
   // Absences carry no leave type on any surface; it is not read from Odoo.
   const odooClient = ctx.services.get<OdooExecutor>(ODOO_CLIENT_SERVICE);
   if (!odooClient) {
     throw new Error(
-      `agent-odoo-hr: required service '${ODOO_CLIENT_SERVICE}' not published — @idaria/integration-odoo must publish OdooClient before this agent.`,
+      `agent-odoo-hr: required service '${ODOO_CLIENT_SERVICE}' not published — @idaria/integration-odoo must publish OdooClient before this plugin.`,
     );
   }
 
   // ADR 0424 §11 — the one feature test. Without `ctx.accessScopes` the kernel
   // would ignore `scope` and `accessScope` and serve every page and tool
   // unchecked. Everything this plugin serves is HR data, so it registers
-  // nothing and fails the activation where the operator sees it.
+  // nothing and fails the activation where the administrator sees it.
   if (!ctx.accessScopes) {
     throw new Error(
       'agent-odoo-hr: this kernel does not enforce access scopes (ctx.accessScopes is missing; plugin-api >= 1.135.0 needed). The plugin serves HR data only behind its access scopes, so it registers nothing.',
