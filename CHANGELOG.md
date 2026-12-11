@@ -4,7 +4,7 @@
 
 ### Texts use the glossary words
 
-- README, manifest texts (comments, the `hr.records` scope reason, both agent templates), code comments and two activation errors follow the binding glossary of 2026-12-08 (`docs/terminology.md` in byte5ai/idaria): administrator instead of operator, chat instead of conversation / Gespräch, kernel instead of core, personality instead of persona, helper instead of sub-agent, secrets instead of credentials. Prose only: identifiers, manifest keys and `compat.core` are unchanged, and so are earlier entries of this changelog.
+- README, manifest texts (comments, the `hr.records` scope reason, both agent templates), code comments and two activation errors follow the binding glossary of 2026-12-08 (`docs/terminology.md` in byte5ai/idaria): administrator instead of operator, chat instead of conversation / Gespräch, kernel instead of core, personality instead of persona, helper instead of sub-agent, secrets instead of credentials. The packaging script names the idaria Hub. Prose only: identifiers, manifest keys and `compat.core` are unchanged, and so are earlier entries of this changelog.
 
 ## 0.6.0
 
