@@ -19,7 +19,7 @@
  * `ctx.accessScopes`; then the plugin registers nothing and its activation
  * fails: this plugin never serves its HR data unchecked.
  *
- * Requires @idaria/integration-odoo >= 0.8.0 (publishes odoo.agentToolkit.*).
+ * Requires @idaria/integration-odoo >= 0.11.0 (first release for kernel 2.x; publishes odoo.agentToolkit.*).
  */
 
 import type { LocalHelperTool, PluginContext } from '@idaria/plugin-api';
@@ -83,7 +83,7 @@ export async function activate(ctx: PluginContext): Promise<HrHandle> {
   const toolkit = ctx.services.get<OdooAgentToolkit>(AGENT_TOOLKIT_SERVICE);
   if (!toolkit) {
     throw new Error(
-      `agent-odoo-hr: required service '${AGENT_TOOLKIT_SERVICE}' not published — @idaria/integration-odoo (>= 0.8.0) must be active before this plugin (declared in depends_on).`,
+      `agent-odoo-hr: required service '${AGENT_TOOLKIT_SERVICE}' not published — @idaria/integration-odoo (>= 0.11.0) must be active before this plugin (declared in depends_on).`,
     );
   }
 

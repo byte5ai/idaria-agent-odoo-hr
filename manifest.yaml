@@ -28,11 +28,11 @@ identity:
 
 compat:
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8).
-  # 1.135.0 is the first core that enforces access scopes at routes AND tools
+  # 1.135.0 is the first kernel that enforces access scopes at routes AND tools
   # and publishes ctx.accessScopes (ADR 0424 §11). Every page and tool of this
-  # plugin sits behind a scope, so it does not run on an older core.
+  # plugin sits behind a scope, so it does not run on an older kernel.
   # (Before: >=1.121.0; >=1.78.0 — kind `tool`, `agent_templates` and
-  # `capabilities[].side_effects` do not load on older cores (spec 2042 §5.10);
+  # `capabilities[].side_effects` do not load on older kernels (spec 2042 §5.10);
   # it also covered `auth: 'teams-sso'` (plugin-api 1.51.0, idaria#1620), which
   # the Teams tabs need.)
   # 2.x: the kernel's glossary code names (byte5ai/idaria#2978, plugin-api 2.0.0).
@@ -46,7 +46,7 @@ depends_on:
 requires:
   # idaria#839 — both are resolved via `ctx.services.get` in activate() with an
   # unconditional throw when absent, so the agent genuinely cannot activate
-  # without them. `@idaria/integration-odoo` (>=0.8.0, the first release under this id) declares both under
+  # without them. `@idaria/integration-odoo` (>=0.11.0, the first release for kernel 2.x) declares both under
   # `provides:` and publishes them via `ctx.services.provide`, so these
   # `requires:` edges resolve and order the integration first (it is also named
   # in `depends_on` above). Retires the `@idaria/agent-odoo-hr` row in

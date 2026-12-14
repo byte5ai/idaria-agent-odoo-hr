@@ -4,7 +4,7 @@
  *
  *     npm ci && npm run package     # → out/<id>-<version>.zip
  *
- * Needs no idaria core checkout: the SDK packages are exact devDependencies
+ * Needs no idaria kernel checkout: the SDK packages are exact devDependencies
  * from npm (ADR 0405). The script type-checks and builds by itself and produces no
  * ZIP when that fails: `tsc` emits JavaScript despite type errors, so packing
  * whatever sits in `dist/` would ship a build nobody has seen succeed.

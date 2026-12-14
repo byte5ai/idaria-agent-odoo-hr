@@ -1,6 +1,6 @@
 /**
  * Teams-tab surface for the HR pages (byte5ai/idaria#1620). Mirrors the kernel
- * codegen's `routes/teamsTabRouter.ts` (middleware/src/plugins/builder/
+ * codegen's `routes/teamsTabRouter.ts` (kernel/src/plugins/builder/
  * codegenUiRoute.ts → renderTeamsTabFile):
  *
  *   <mountPath><path>           data-free shell, auth:'public'
