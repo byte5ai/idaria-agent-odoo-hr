@@ -20,7 +20,7 @@ const HR_ACCESS_NOTE =
 /**
  * Tool knowledge that used to live in the playbook and runtime-note skills
  * (prompt_partial), now appended to the tool descriptions the calling agent
- * sees (spec 2042 §5.10). Persona and tone ship as agent templates instead.
+ * sees (spec 2042 §5.10). Personality and tone ship as agent templates instead.
  */
 
 export const HR_TOOL_DOCS: Readonly<Record<string, string>> = {

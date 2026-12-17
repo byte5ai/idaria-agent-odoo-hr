@@ -1,10 +1,10 @@
 /**
  * The access scopes of this plugin (ADR 0424). Each id is declared in
- * `permissions.access_scopes` of `manifest.yaml`; the operator binds it to
+ * `permissions.access_scopes` of `manifest.yaml`; the administrator binds it to
  * people and groups on the plugin page, and the kernel checks it at the
  * route or tool that names it.
  *
- * The cut follows what an operator hands out separately:
+ * The cut follows what an administrator hands out separately:
  *
  *  - `hr.birthdays`: the birthday page (browser and Teams tab).
  *  - `hr.absences`: the absence page (browser and Teams tab).
