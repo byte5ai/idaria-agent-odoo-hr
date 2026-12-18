@@ -273,12 +273,12 @@ describe('manifest', () => {
     assert.ok(paths.includes(`- "${TEAMS_MOUNT_PATH}"`), `public_paths must list ${TEAMS_MOUNT_PATH}`);
   });
 
-  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 2.0.0 is
-  // the first kernel with the glossary code names (byte5ai/idaria#2978). Access
+  // The floor is the exact plugin-api devDependency (ADR 0405 §8); 2.4.0 is
+  // the plugin-api of the first kernel release with the glossary code names (byte5ai/idaria#2978). Access
   // scopes at routes and tools and ctx.accessScopes (ADR 0424 §11) exist since
   // 1.135.0.
-  it('requires a kernel of the 2.x line (>= 2.0.0)', () => {
-    assert.match(manifest, /^ {2}core: ">=2\.0\.0 <3\.0"$/m);
+  it('requires a kernel of the 2.x line (>= 2.4.0)', () => {
+    assert.match(manifest, /^ {2}core: ">=2\.4\.0 <3\.0"$/m);
   });
 });
 

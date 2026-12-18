@@ -39,7 +39,7 @@ Tools (both `side_effects: read`):
 The old names were private to the helper. As native tools they are
 instance-wide and the accounting plugin has the same two, so each scope has its
 own prefix. The plugin also serves the HR dashboards below. Needs an idaria
-kernel with plugin-api >= 2.0.0 (the 2.x line), the SDK version the build uses
+kernel with plugin-api >= 2.4.0 (the 2.x line), the SDK version the build uses
 (ADR 0405 §8); access scopes at routes and tools are enforced since 1.135.0.
 
 ## Access scopes
@@ -66,7 +66,7 @@ its result keeps the scope wherever it goes later. Both tools share one scope
 because, once a turn holds an HR result, the kernel admits only tools of the
 same scope in that turn.
 
-**Rollout.** Installs on an idaria kernel of the 2.x line (plugin-api 2.0.0, byte5ai/idaria#2978) with `@idaria/integration-odoo` 0.11.0 or newer. Right after the
+**Rollout.** Installs on an idaria kernel of the 2.x line (plugin-api 2.4.0 or newer, byte5ai/idaria#2978) with `@idaria/integration-odoo` 0.11.0 or newer. Right after the
 update every page and tool admits administrators only, in the Teams tab too,
 until the administrator binds the scopes on the plugin page. Bind them straight
 after updating.
