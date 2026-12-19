@@ -35,10 +35,10 @@ compat:
   # `capabilities[].side_effects` do not load on older kernels (spec 2042 §5.10);
   # it also covered `auth: 'teams-sso'` (plugin-api 1.51.0, idaria#1620), which
   # the Teams tabs need.)
-  # 2.x: the kernel's glossary code names (byte5ai/idaria#2978); 2.4.0 is
+  # 2.x: the kernel's glossary code names (byte5ai/idaria#2978); 2.6.0 is
   # the plugin-api of the first kernel release with them.
   # A 1.x kernel refuses this package; a 2.x kernel refuses a range that ends below 2.
-  core: ">=2.4.0 <3.0"
+  core: ">=2.6.0 <3.0"
   node: ">=20"
 
 depends_on:
